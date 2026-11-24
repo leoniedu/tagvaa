@@ -1,0 +1,143 @@
+#include "mode_controller.h"
+
+#include <math.h>
+
+static double median3(double a, double b, double c)
+{
+    if (a > b) { double t = a; a = b; b = t; }
+    if (b > c) { double t = b; b = c; c = t; }
+    if (a > b) { double t = a; a = b; b = t; }
+    return b;
+}
+
+static float distanceM(double lat1, double lon1, double lat2, double lon2)
+{
+    const double R = 6371000.0, D2R = M_PI / 180.0;
+    double x = (lon2 - lon1) * D2R * cos((lat1 + lat2) * 0.5 * D2R);
+    double y = (lat2 - lat1) * D2R;
+    return (float)(R * sqrt(x * x + y * y));
+}
+
+void ModeController::tick(uint32_t now, bool rateValid)
+{
+    if (!started_) {
+        started_ = true;
+        nextDue_ = now; // first idle fix right away (time and position)
+        intervalMs_ = P.idleEveryMs;
+    }
+    if (rateValid) {
+        if (!rateWasValid_) rateStart_ = now;
+        lastRate_ = now;
+    }
+    rateWasValid_ = rateValid;
+
+    if (mode_ == Mode::Idle) {
+        if (rateValid && now - rateStart_ >= P.rateOnMs) {
+            enterPaddling(Trigger::Strokes, now);
+            return;
+        }
+        if (running_) {
+            if (now - fixStart_ >= P.fixTimeoutMs) endIdleFix(false, P.fixTimeoutMs);
+            if (!running_) {
+                nextDue_ = now + intervalMs_;
+                intervalMs_ = intervalMs_ * 2 > P.maxIdleEveryMs ? P.maxIdleEveryMs : intervalMs_ * 2;
+            }
+        } else if (reached(now, nextDue_)) {
+            startIdleFix(now, false);
+        }
+    } else if (now - lastRate_ >= P.quietMs && now - lastMoving_ >= P.quietMs) {
+        enterIdle(now);
+    }
+}
+
+void ModeController::motion(uint32_t now, uint16_t stdMg)
+{
+    if (mode_ != Mode::Idle || running_ || stdMg < P.strongMotionMg) return;
+    if (hasMovementFix_ && now - lastMovementFix_ < P.movementGapMs) return;
+    hasMovementFix_ = true;
+    lastMovementFix_ = now;
+    stats_.movementFixes++;
+    intervalMs_ = P.idleEveryMs;
+    startIdleFix(now, true);
+}
+
+void ModeController::fix(uint32_t now, const Fix &f)
+{
+    if (mode_ == Mode::Paddling) {
+        ring_[ringHead_] = {f.lat, f.lon, now};
+        ringHead_ = (ringHead_ + 1) % 3;
+        if (ringN_ < 3) ringN_++;
+        if (f.speed_ms >= P.stillSpeed) lastMoving_ = now;
+        return;
+    }
+    if (!running_) return;
+    endIdleFix(true, now - fixStart_);
+    intervalMs_ = P.idleEveryMs;
+    nextDue_ = now + P.idleEveryMs;
+
+    if (!anchorSet_) {
+        samples_[sampleN_++] = {f.lat, f.lon, now};
+        if (sampleN_ == 3) {
+            anchorLat_ = median3(samples_[0].lat, samples_[1].lat, samples_[2].lat);
+            anchorLon_ = median3(samples_[0].lon, samples_[1].lon, samples_[2].lon);
+            anchorSet_ = true;
+        }
+        return;
+    }
+    if (distanceM(anchorLat_, anchorLon_, f.lat, f.lon) > P.anchorRadiusM) {
+        enterPaddling(Trigger::Anchor, now);
+        fix(now, f);
+    }
+}
+
+bool ModeController::idleFixEnded(IdleFixResult &r)
+{
+    if (!pending_) return false;
+    r = result_;
+    pending_ = false;
+    return true;
+}
+
+void ModeController::enterPaddling(Trigger t, uint32_t now)
+{
+    mode_ = Mode::Paddling;
+    trigger_ = t;
+    running_ = false; // a running idle fix is superseded by continuous GNSS
+    ringN_ = ringHead_ = 0;
+    lastRate_ = lastMoving_ = now;
+}
+
+void ModeController::enterIdle(uint32_t now)
+{
+    mode_ = Mode::Idle;
+    trigger_ = Trigger::None;
+    sampleN_ = 0;
+    anchorSet_ = false;
+    if (ringN_ == 3) {
+        bool recent = true;
+        for (int i = 0; i < 3; i++) recent = recent && now - ring_[i].t <= P.quietMs;
+        if (recent) {
+            anchorLat_ = median3(ring_[0].lat, ring_[1].lat, ring_[2].lat);
+            anchorLon_ = median3(ring_[0].lon, ring_[1].lon, ring_[2].lon);
+            anchorSet_ = true;
+        }
+    }
+    intervalMs_ = P.idleEveryMs;
+    nextDue_ = now + P.idleEveryMs;
+}
+
+void ModeController::startIdleFix(uint32_t now, bool movement)
+{
+    running_ = true;
+    runningMovement_ = movement;
+    fixStart_ = now;
+}
+
+void ModeController::endIdleFix(bool ok, uint32_t ttffMs)
+{
+    running_ = false;
+    if (ok) stats_.fixesOk++;
+    else stats_.fixesFailed++;
+    result_ = {ok, ttffMs, runningMovement_};
+    pending_ = true;
+}

@@ -1,0 +1,214 @@
+// Host test for lib/power/mode_controller: paddling / idle, anchor circle, idle-fix back-off.
+// c++ -std=c++17 -Wall -I lib/power lib/power/mode_controller.cpp test/host/mode_controller_test.cpp -o .pio/mode_controller_test && .pio/mode_controller_test
+#include "mode_controller.h"
+
+#include <cassert>
+#include <cstdio>
+#include <vector>
+
+static const double LAT0 = -12.97, LON0 = -38.51;
+
+static Fix fixAt(double lat, double lon, float speed) {
+    Fix f;
+    f.lat = lat;
+    f.lon = lon;
+    f.speed_ms = speed;
+    f.sats = 8;
+    f.hdop = 1.0f;
+    return f;
+}
+
+// Simulated clock, one step = 1 s: optional fix (when GNSS is awake), then tick.
+struct Sim {
+    ModeController c;
+    uint32_t t;
+    explicit Sim(uint32_t start = 0) : t(start) {}
+    void step(bool rate, const Fix *f = nullptr) {
+        if (f && c.gnssWanted()) c.fix(t, *f);
+        c.tick(t, rate);
+        t += 1000;
+    }
+    void run(uint32_t seconds, bool rate, const Fix *f = nullptr) {
+        for (uint32_t i = 0; i < seconds; i++) step(rate, f);
+    }
+};
+
+// Paddle 20 s, then sit still at (lat, lon) until idle. Returns with c in Idle, anchor set.
+static void paddleThenRest(Sim &s, double lat, double lon) {
+    s.run(20, true);
+    Fix still = fixAt(lat, lon, 0.2f);
+    for (int i = 0; i < 400 && s.c.mode() == Mode::Paddling; i++) s.step(false, &still);
+    assert(s.c.mode() == Mode::Idle);
+    assert(s.c.anchorSet());
+}
+
+static void strokes_enter_paddling_after_10s(uint32_t start) {
+    Sim s(start);
+    s.run(10, true); // ticks at +0 .. +9 s
+    assert(s.c.mode() == Mode::Idle);
+    s.step(true); // +10 s
+    assert(s.c.mode() == Mode::Paddling);
+    assert(s.c.trigger() == Trigger::Strokes);
+    assert(s.c.gnssWanted());
+}
+
+static void idle_after_3_quiet_minutes() {
+    Sim s;
+    s.run(21, true); // rate valid +0 .. +20 s, paddling from +10 s
+    assert(s.c.mode() == Mode::Paddling);
+    // rate gone; fixes at 0.2 m/s, three different points so the median is checkable
+    double lats[3] = {LAT0 + 0.00002, LAT0, LAT0 - 0.00001};
+    int k = 0;
+    while (s.t < 199000) {
+        Fix f = fixAt(lats[k++ % 3], LON0, 0.2f);
+        s.step(false, &f);
+    }
+    assert(s.c.mode() == Mode::Paddling); // last tick at +198 s
+    Fix f = fixAt(lats[k++ % 3], LON0, 0.2f);
+    s.step(false, &f); // +199 s
+    assert(s.c.mode() == Mode::Paddling);
+    f = fixAt(lats[k++ % 3], LON0, 0.2f);
+    s.step(false, &f); // +200 s = last valid rate (+20 s) + 180 s
+    assert(s.c.mode() == Mode::Idle);
+    assert(s.c.trigger() == Trigger::None);
+    assert(s.c.anchorSet());
+    assert(!s.c.gnssWanted());
+}
+
+static void moving_without_strokes_stays_paddling() {
+    Sim s;
+    s.run(21, true);
+    Fix moving = fixAt(LAT0, LON0, 1.0f);
+    s.run(400, false, &moving);
+    assert(s.c.mode() == Mode::Paddling);
+}
+
+static void anchor_trips_outside_50m() {
+    Sim s;
+    paddleThenRest(s, LAT0, LON0);
+    Fix near = fixAt(LAT0 + 0.00036, LON0, 0.0f); // ~40 m
+    s.run(301, false, &near);
+    assert(s.c.mode() == Mode::Idle);
+    assert(s.c.stats().fixesOk == 1);
+    Fix far = fixAt(LAT0 + 0.00054, LON0, 0.0f); // ~60 m
+    s.run(301, false, &far);
+    assert(s.c.mode() == Mode::Paddling);
+    assert(s.c.trigger() == Trigger::Anchor);
+}
+
+static void idle_fix_every_5_min(uint32_t start) {
+    Sim s(start);
+    paddleThenRest(s, LAT0, LON0);
+    uint32_t idleAt = s.t - 1000; // tick that entered idle
+    s.run(299, false);           // ticks up to idleAt + 299 s
+    assert(!s.c.gnssWanted());
+    s.step(false); // idleAt + 300 s
+    assert(s.c.gnssWanted());
+    Fix f = fixAt(LAT0, LON0, 0.0f);
+    s.step(false, &f); // fix at idleAt + 301 s
+    assert(!s.c.gnssWanted());
+    s.run(299, false); // up to idleAt + 600 s
+    assert(!s.c.gnssWanted());
+    s.step(false); // idleAt + 601 s = fix + 300 s
+    assert(s.c.gnssWanted());
+    (void)idleAt;
+}
+
+static void backoff_caps_at_60_min() {
+    Sim s;
+    std::vector<uint32_t> starts, ends;
+    bool was = false;
+    while (s.t <= 13000000) {
+        s.step(false); // never a fix
+        uint32_t now = s.t - 1000;
+        bool w = s.c.gnssWanted();
+        if (w && !was) starts.push_back(now);
+        if (!w && was) ends.push_back(now);
+        was = w;
+    }
+    assert(starts.size() >= 7);
+    assert(starts[0] == 0);
+    for (size_t i = 0; i < ends.size(); i++) assert(ends[i] - starts[i] == 60000);
+    const uint32_t gaps[6] = {300000, 600000, 1200000, 2400000, 3600000, 3600000};
+    for (int i = 0; i < 6; i++) assert(starts[i + 1] - ends[i] == gaps[i]);
+    assert(s.c.stats().fixesFailed == ends.size());
+    assert(s.c.stats().fixesOk == 0);
+}
+
+static void movement_rate_limited() {
+    Sim s;
+    paddleThenRest(s, LAT0, LON0);
+    uint32_t before = s.c.stats().movementFixes;
+    Fix f = fixAt(LAT0, LON0, 0.0f);
+    for (int i = 0; i < 600; i++) {
+        s.c.motion(s.t, 500);
+        s.step(false, &f);
+    }
+    uint32_t n = s.c.stats().movementFixes - before;
+    assert(n >= 9 && n <= 10);
+    assert(s.c.mode() == Mode::Idle);
+}
+
+static void movement_resets_backoff() {
+    Sim s;
+    while (s.c.stats().fixesFailed < 3) s.step(false); // ends at +1080 s, next due +2280 s
+    while (s.t < 1100000) s.step(false);
+    assert(!s.c.gnssWanted());
+    s.c.motion(s.t, 500); // +1100 s
+    assert(s.c.gnssWanted());
+    s.step(false);
+    Fix f = fixAt(LAT0, LON0, 0.0f);
+    s.step(false, &f); // fix at +1101 s
+    assert(!s.c.gnssWanted());
+    while (s.t < 1401000) s.step(false); // ticks up to +1400 s
+    assert(!s.c.gnssWanted());
+    s.step(false); // +1401 s
+    assert(s.c.gnssWanted());
+}
+
+static void idle_fix_ended_once() {
+    Sim s;
+    IdleFixResult r;
+    s.step(false); // boot: idle fix starts at 0
+    assert(!s.c.idleFixEnded(r));
+    s.step(false);
+    s.step(false);
+    Fix f = fixAt(LAT0, LON0, 0.0f);
+    s.step(false, &f); // fix at +3 s
+    assert(s.c.idleFixEnded(r));
+    assert(r.ok && r.ttffMs == 3000 && !r.movement);
+    assert(!s.c.idleFixEnded(r));
+
+    while (!s.c.gnssWanted()) s.step(false); // next idle fix, let it time out
+    while (s.c.gnssWanted()) s.step(false);
+    assert(s.c.idleFixEnded(r));
+    assert(!r.ok && r.ttffMs == 60000 && !r.movement);
+    assert(!s.c.idleFixEnded(r));
+
+    s.c.motion(s.t, 500);
+    s.step(false, &f);
+    s.step(false, &f);
+    assert(s.c.idleFixEnded(r));
+    assert(r.ok && r.movement);
+    assert(!s.c.idleFixEnded(r));
+}
+
+static void survives_millis_wrap() {
+    strokes_enter_paddling_after_10s(0xFFFFFFFFu - 5000);
+    idle_fix_every_5_min(0xFFFFFFFFu - 5000);
+}
+
+int main() {
+    strokes_enter_paddling_after_10s(0);
+    idle_after_3_quiet_minutes();
+    moving_without_strokes_stays_paddling();
+    anchor_trips_outside_50m();
+    idle_fix_every_5_min(0);
+    backoff_caps_at_60_min();
+    movement_rate_limited();
+    movement_resets_backoff();
+    idle_fix_ended_once();
+    survives_millis_wrap();
+    printf("ok\n");
+    return 0;
+}
