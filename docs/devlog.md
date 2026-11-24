@@ -240,10 +240,11 @@ channel, MQTT on) can leak positions.
 | Receiving end | any Meshtastic node | a club gateway (a second Tag or similar) |
 | Radio rules | handled by Meshtastic | ours (915 MHz in Brazil; ANATEL limits not checked) |
 
-Leaning: build the service first; use our own simple LoRa uplink from the
-Tag; fork Meshtastic only if the club wants its whole ecosystem (relaying,
-apps, messages). If it does, stock Meshtastic on separate trackers,
-configured privately, is simpler than merging it into tagvaa.
+**Decided 2026-11-23: our own transmit-only LoRa uplink from the Tag, not a
+Meshtastic module.** Meshtastic's draw was its apps, but its always-listening
+radio (~5 mA, estimate) would roughly halve battery life; the club service
+provides the map instead. Power work and battery test:
+`docs/superpowers/specs/2026-11-23-m6-power-battery-test-design.md`.
 
 **Getting Meshtastic data into the service.** One gateway node at the club
 with a roof antenna; the service listens to it and never touches the public
