@@ -1,14 +1,23 @@
 // Ways back into the UF2 bootloader without the reset button:
 //   - send "dfu" + Enter over USB serial
 //   - hold the front button for 5 s
-// Call dfuEscapePoll() often from loop().
+// Call dfuEscapePoll() often from loop(). Other serial lines go to the handler set with
+// setSerialCommandHandler(), if any.
 #pragma once
 
 #include <Arduino.h>
 
+inline void (*&serialCommandHandler())(const char *)
+{
+    static void (*handler)(const char *) = nullptr;
+    return handler;
+}
+
+inline void setSerialCommandHandler(void (*h)(const char *line)) { serialCommandHandler() = h; }
+
 inline void dfuEscapePoll()
 {
-    static char line[8];
+    static char line[16];
     static uint8_t len = 0;
     static uint32_t pressedSince = 0;
 
@@ -21,6 +30,8 @@ inline void dfuEscapePoll()
                 Serial.flush();
                 delay(100);
                 enterUf2Dfu();
+            } else if (len > 0 && serialCommandHandler()) {
+                serialCommandHandler()(line);
             }
             len = 0;
         } else if (len < sizeof line - 1) {
