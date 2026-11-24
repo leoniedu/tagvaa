@@ -37,7 +37,7 @@ void ModeController::tick(uint32_t now, bool rateValid)
             return;
         }
         if (running_) {
-            if (now - fixStart_ >= P.fixTimeoutMs) endIdleFix(false, P.fixTimeoutMs);
+            if (now - fixStart_ >= P.fixTimeoutMs) endIdleFix(now, false, P.fixTimeoutMs);
             if (!running_) {
                 nextDue_ = now + intervalMs_;
                 intervalMs_ = intervalMs_ * 2 > P.maxIdleEveryMs ? P.maxIdleEveryMs : intervalMs_ * 2;
@@ -53,11 +53,10 @@ void ModeController::tick(uint32_t now, bool rateValid)
 void ModeController::motion(uint32_t now, uint16_t stdMg)
 {
     if (mode_ != Mode::Idle || running_ || stdMg < P.strongMotionMg) return;
-    if (hasMovementFix_ && now - lastMovementFix_ < P.movementGapMs) return;
-    hasMovementFix_ = true;
-    lastMovementFix_ = now;
+    // Gap counted from the end of the last idle fix; after a failed one (no sky) wait as
+    // long as a regular fix would, so motion without sky can't keep GNSS on.
+    if (fixEnded_ && now - lastFixEnd_ < (lastFixOk_ ? P.movementGapMs : P.idleEveryMs)) return;
     stats_.movementFixes++;
-    intervalMs_ = P.idleEveryMs;
     startIdleFix(now, true);
 }
 
@@ -71,7 +70,7 @@ void ModeController::fix(uint32_t now, const Fix &f)
         return;
     }
     if (!running_) return;
-    endIdleFix(true, now - fixStart_);
+    endIdleFix(now, true, now - fixStart_);
     intervalMs_ = P.idleEveryMs;
     nextDue_ = now + P.idleEveryMs;
 
@@ -133,9 +132,12 @@ void ModeController::startIdleFix(uint32_t now, bool movement)
     fixStart_ = now;
 }
 
-void ModeController::endIdleFix(bool ok, uint32_t ttffMs)
+void ModeController::endIdleFix(uint32_t now, bool ok, uint32_t ttffMs)
 {
     running_ = false;
+    fixEnded_ = true;
+    lastFixOk_ = ok;
+    lastFixEnd_ = now;
     if (ok) stats_.fixesOk++;
     else stats_.fixesFailed++;
     result_ = {ok, ttffMs, runningMovement_};

@@ -21,8 +21,15 @@ battery_pct <- function(mv) {
   approx(rev(ocv_mv), rev(ocv_pct), xout = mv, rule = 2, ties = "ordered")$y
 }
 
+record_types <- c("window", "boot", "clear", "low_battery", "torn")
+
 read_power_log <- function(path) {
-  raw <- read_csv(path, comment = "#", show_col_types = FALSE, col_types = cols(type = "c", .default = "d"))
+  # Keep the CSV header and record rows only: a capture from a serial monitor also has
+  # "#" lines and other output around the dump.
+  lines <- read_lines(path)
+  header <- str_subset(lines, "^type,uptime_s,")[1]
+  rows <- str_subset(lines, str_c("^(", str_c(record_types, collapse = "|"), "),"))
+  raw <- read_csv(I(c(header, rows)), show_col_types = FALSE, col_types = cols(type = "c", .default = "d"))
   torn <- sum(raw$type == "torn")
   if (torn > 0) message(torn, " torn record(s) dropped")
   raw |>

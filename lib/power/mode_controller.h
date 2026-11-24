@@ -3,7 +3,8 @@
 // Paddling: GNSS on. Entered when the stroke tracker has a rate for 10 s, or when an idle
 // fix lands outside the anchor circle. Left after 3 min with no rate and no fix >= 0.5 m/s.
 // Idle: GNSS asleep, one fix every 5 min (60 s timeout, back-off 5/10/20/40/60 min after
-// failures), plus an immediate fix on strong movement (at most one a minute).
+// failures), plus an immediate fix on strong movement: at least movementGapMs after the
+// last idle fix ended, or idleEveryMs after a failed one.
 // All times are millis() values; comparisons are wrap-safe. Plain C++ (host-testable).
 #pragma once
 
@@ -54,7 +55,7 @@ class ModeController
     void enterPaddling(Trigger t, uint32_t now);
     void enterIdle(uint32_t now);
     void startIdleFix(uint32_t now, bool movement);
-    void endIdleFix(bool ok, uint32_t ttffMs);
+    void endIdleFix(uint32_t now, bool ok, uint32_t ttffMs);
     static bool reached(uint32_t now, uint32_t due) { return (int32_t)(now - due) >= 0; }
 
     ModeParams P;
@@ -75,8 +76,8 @@ class ModeController
 
     bool running_ = false, runningMovement_ = false;
     uint32_t fixStart_ = 0, nextDue_ = 0, intervalMs_ = 0;
-    bool hasMovementFix_ = false;
-    uint32_t lastMovementFix_ = 0;
+    bool fixEnded_ = false, lastFixOk_ = false;
+    uint32_t lastFixEnd_ = 0;
 
     bool pending_ = false;
     IdleFixResult result_;

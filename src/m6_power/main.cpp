@@ -216,7 +216,10 @@ uint32_t utcNow(uint32_t now)
 
 void appendRecord(const Record &r)
 {
-    if (logging && !plog.append((const uint8_t *)&r)) Serial.println("# log full");
+    if (logging && !plog.append((const uint8_t *)&r)) {
+        Serial.printf("# log append failed: records=%lu write_failures=%lu\n", (unsigned long)plog.count(),
+                      (unsigned long)plog.writeFailures());
+    }
 }
 
 void sendLora(uint32_t now)
@@ -247,9 +250,13 @@ void onCommand(const char *line)
         }
         Serial.printf("# dump end, %lu records\n", (unsigned long)plog.count());
     } else if (strcmp(line, "clear") == 0) {
-        plog.clear();
+        bool ok = plog.clear();
+        logging = true; // a new run: also after low_battery (charging does not reboot)
+        lowCount = offCount = 0;
+        acc = WindowAccumulator();
         appendRecord(makeEvent(REC_CLEAR, secs, utcNow(millis()), lastMv));
-        Serial.println("# cleared");
+        if (ok) Serial.println("# cleared");
+        else Serial.printf("# clear FAILED: %lu records remain\n", (unsigned long)plog.count());
     } else {
         Serial.printf("# unknown command \"%s\" (dump, clear, dfu)\n", line);
     }
@@ -364,19 +371,23 @@ void loop()
             snprintf(hdr, sizeof hdr,
                      "# tagvaa 6 (power), 100 Hz, +-4 g, uptime %lu ms\n# id name=%s addr=%s\n# battery t_ms=%lu mv=%u\n"
                      "# m6 status run_s=%lu mv=%u mode=%s strokes=%lu paddle_strokes_s=%lu paddle_anchor_s=%lu "
-                     "fixes_ok=%lu fixes_failed=%lu\nseq,t_ms,x_mg,y_mg,z_mg\n",
+                     "fixes_ok=%lu fixes_failed=%lu log_records=%lu log_failures=%lu logging=%d\n"
+                     "seq,t_ms,x_mg,y_mg,z_mg\n",
                      (unsigned long)now, tagName, tagAddr, (unsigned long)now, lastMv, (unsigned long)secs, lastMv,
                      ctrl.mode() == Mode::Paddling ? "paddling" : "idle", (unsigned long)strokesTotal,
                      (unsigned long)paddleStrokesTotal, (unsigned long)paddleAnchorTotal,
-                     (unsigned long)st.fixesOk, (unsigned long)st.fixesFailed);
+                     (unsigned long)st.fixesOk, (unsigned long)st.fixesFailed, (unsigned long)plog.count(),
+                     (unsigned long)plog.writeFailures(), logging ? 1 : 0);
             bleuart.write(h, (const uint8_t *)hdr, strlen(hdr));
         } else if (!want) {
             streaming[h] = false;
         }
     }
 
-    // Drain the FIFO: motion level, stroke tracker, raw lines only if someone listens.
-    bool listening = anyStreaming() || Serial;
+    // Drain the FIFO: motion level, stroke tracker; raw lines only to BLE subscribers (on USB
+    // they would bury the "dump" output).
+    bool rawListeners = anyStreaming();
+    bool listening = rawListeners || Serial;
     bool overrun = false;
     uint8_t n = accel.fifoCount(&overrun);
     if (overrun && listening) {
@@ -390,7 +401,7 @@ void loop()
         AccelSample s;
         if (!accel.read(s)) break;
         uint32_t t = now - (uint32_t)(n - 1 - i) * SAMPLE_PERIOD_MS;
-        if (listening) {
+        if (rawListeners) {
             len += snprintf(buf + len, sizeof buf - len, "%lu,%lu,%d,%d,%d\n", (unsigned long)detector.samples(),
                             (unsigned long)t, s.x_mg, s.y_mg, s.z_mg);
         }
@@ -406,14 +417,18 @@ void loop()
             lastCrankEventTime = (uint16_t)(((uint64_t)eventMs * 1024) / 1000);
             strokesTotal++;
             acc.addStrokes(1);
-            if (listening) {
+            if (rawListeners) {
                 len += snprintf(buf + len, sizeof buf - len, "# acf n=%lu t_ms=%lu\n", (unsigned long)acf.events(),
                                 (unsigned long)eventMs);
             }
             if (ctrl.mode() == Mode::Paddling) blink(now);
         }
     }
-    if (len > 0) output(buf);
+    if (len > 0) {
+        for (uint16_t h = 0; h < MAX_CONNECTIONS; h++) {
+            if (streaming[h]) bleuart.write(h, (const uint8_t *)buf, len);
+        }
+    }
 
     Fix f;
     if (gnssPoll(f)) {

@@ -12,20 +12,25 @@ struct FakeFlash : FlashIo {
     uint32_t base;
     std::vector<uint8_t> mem;
     int erases = 0;
+    bool failWrites = false, failErases = false;
     FakeFlash(uint32_t b, uint32_t size) : base(b), mem(size, 0xFF) {}
     void read(uint32_t addr, void *dst, uint32_t len) override { memcpy(dst, &mem[addr - base], len); }
-    void write(uint32_t addr, const void *src, uint32_t len) override {
+    bool write(uint32_t addr, const void *src, uint32_t len) override {
+        if (failWrites) return false;
         const uint8_t *s = (const uint8_t *)src;
         for (uint32_t i = 0; i < len; i++) {
             uint8_t &m = mem[addr - base + i];
             assert((s[i] & ~m) == 0); // would set a 0 bit to 1
             m = s[i];
         }
+        return true;
     }
-    void erasePage(uint32_t addr) override {
+    bool erasePage(uint32_t addr) override {
         assert((addr - base) % FLASH_PAGE == 0);
+        if (failErases) return false;
         memset(&mem[addr - base], 0xFF, FLASH_PAGE);
         erases++;
+        return true;
     }
 };
 
@@ -103,11 +108,29 @@ static void clear_erases_all_pages() {
     uint8_t r[RECORD_SIZE];
     rec(r, 1, 0x66);
     for (int i = 0; i < 5; i++) log.append(r);
-    log.clear();
+    assert(log.clear());
     assert(f.erases == 3);
     assert(log.count() == 0);
     assert(log.append(r));
     assert(log.count() == 1);
+}
+
+// A failed write or erase must be reported, and a failed slot never reused (review finding).
+static void failures_are_reported() {
+    FakeFlash f(BASE, FLASH_PAGE);
+    RecordLog log(f, BASE, BASE + FLASH_PAGE);
+    log.begin();
+    uint8_t r[RECORD_SIZE];
+    rec(r, 1, 0x77);
+    f.failWrites = true;
+    assert(!log.append(r));
+    assert(log.count() == 1); // the slot may be dirty: skip it
+    assert(log.writeFailures() == 1);
+    f.failWrites = false;
+    assert(log.append(r));
+    assert(log.count() == 2);
+    f.failErases = true;
+    assert(!log.clear());
 }
 
 int main() {
@@ -115,6 +138,7 @@ int main() {
     torn_record_is_skipped();
     full_returns_false();
     clear_erases_all_pages();
+    failures_are_reported();
     printf("ok\n");
     return 0;
 }

@@ -25,10 +25,10 @@ bool RecordLog::append(const uint8_t rec[RECORD_SIZE])
 {
     if (next_ >= slots()) return false;
     uint32_t a = addr(next_);
-    io_.write(a + 4, rec + 4, RECORD_SIZE - 4);
-    io_.write(a, rec, 4);
-    next_++;
-    return true;
+    next_++; // even on failure: the slot may be partly written and must not be reused
+    bool ok = io_.write(a + 4, rec + 4, RECORD_SIZE - 4) && io_.write(a, rec, 4);
+    if (!ok) writeFailures_++;
+    return ok;
 }
 
 bool RecordLog::read(uint32_t i, uint8_t out[RECORD_SIZE]) const
@@ -46,8 +46,10 @@ bool RecordLog::isTorn(uint32_t i) const
     return type == 0xFF && !isFree(i);
 }
 
-void RecordLog::clear()
+bool RecordLog::clear()
 {
-    for (uint32_t a = start_; a < end_; a += FLASH_PAGE) io_.erasePage(a);
-    next_ = 0;
+    bool ok = true;
+    for (uint32_t a = start_; a < end_; a += FLASH_PAGE) ok = io_.erasePage(a) && ok;
+    begin(); // a failed erase leaves old records: count them
+    return ok;
 }

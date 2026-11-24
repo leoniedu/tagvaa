@@ -152,18 +152,46 @@ static void movement_rate_limited() {
 static void movement_resets_backoff() {
     Sim s;
     while (s.c.stats().fixesFailed < 3) s.step(false); // ends at +1080 s, next due +2280 s
-    while (s.t < 1100000) s.step(false);
+    // after a failed fix, movement may start a fix only 5 min after it ended
+    while (s.t < 1379000) {
+        s.c.motion(s.t, 500);
+        s.step(false);
+    }
     assert(!s.c.gnssWanted());
-    s.c.motion(s.t, 500); // +1100 s
+    s.c.motion(s.t, 500); // +1379 s: too early
+    assert(!s.c.gnssWanted());
+    s.step(false);
+    s.c.motion(s.t, 500); // +1380 s = end + 300 s
     assert(s.c.gnssWanted());
     s.step(false);
     Fix f = fixAt(LAT0, LON0, 0.0f);
-    s.step(false, &f); // fix at +1101 s
+    s.step(false, &f); // fix at +1381 s: back-off reset
     assert(!s.c.gnssWanted());
-    while (s.t < 1401000) s.step(false); // ticks up to +1400 s
+    while (s.t < 1681000) s.step(false); // ticks up to +1680 s
     assert(!s.c.gnssWanted());
-    s.step(false); // +1401 s
+    s.step(false); // +1681 s = fix + 300 s
     assert(s.c.gnssWanted());
+}
+
+// Strong motion every second and no sky: movement fixes must stay rare (review finding).
+static void movement_without_sky_stays_rare() {
+    Sim s;
+    uint32_t onSeconds = 0, lastEnd = 0;
+    bool was = false, ended = false;
+    for (int i = 0; i < 7200; i++) {
+        s.c.motion(s.t, 500);
+        bool w = s.c.gnssWanted();
+        if (w && !was && ended) assert(s.t - lastEnd >= 60000); // gap counted from the end of the last fix
+        if (!w && was) {
+            lastEnd = s.t;
+            ended = true;
+        }
+        was = w;
+        onSeconds += w;
+        s.step(false);
+    }
+    assert(onSeconds <= 7200 / 5); // at most 20 % on
+    assert(s.c.stats().fixesOk == 0);
 }
 
 static void idle_fix_ended_once() {
@@ -185,6 +213,7 @@ static void idle_fix_ended_once() {
     assert(!r.ok && r.ttffMs == 60000 && !r.movement);
     assert(!s.c.idleFixEnded(r));
 
+    s.run(299, false); // after a failed fix, movement waits 5 min
     s.c.motion(s.t, 500);
     s.step(false, &f);
     s.step(false, &f);
@@ -207,6 +236,7 @@ int main() {
     backoff_caps_at_60_min();
     movement_rate_limited();
     movement_resets_backoff();
+    movement_without_sky_stays_rare();
     idle_fix_ended_once();
     survives_millis_wrap();
     printf("ok\n");

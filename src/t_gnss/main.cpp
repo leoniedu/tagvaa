@@ -71,11 +71,6 @@ void sendPcas(const char *body) // body without '$' and checksum, e.g. "PCAS12,3
     Serial.printf("# sent %s", line);
 }
 
-void drain()
-{
-    while (Serial1.available()) Serial1.read();
-}
-
 void railOn()
 {
     digitalWrite(PIN_3V3_EN, HIGH);
@@ -114,10 +109,9 @@ float standbyRound(uint32_t minutes)
     snprintf(body, sizeof body, "PCAS12,%lu", (unsigned long)sec);
     sendPcas(body);
     uint32_t sent = millis();
-    delay(200);
-    drain();
+    pump(2000, false); // the rest of the current NMEA burst and any acknowledgement
     uint32_t after = pump(10000, false);
-    Serial.printf("# standby min=%lu bytes_in_10s_after=%lu (%s)\n", (unsigned long)minutes, (unsigned long)after,
+    Serial.printf("# standby min=%lu bytes_2_to_12s_after=%lu (%s)\n", (unsigned long)minutes, (unsigned long)after,
                   after == 0 ? "asleep" : "still talking");
     if (after != 0) return -1;
     uint32_t woke = waitFirstByte(sec * 1000 + 120000);
@@ -157,9 +151,8 @@ void setup()
 
     // 3. early wake by UART
     sendPcas("PCAS12,600");
-    delay(200);
-    drain();
-    uint32_t quiet = pump(60000, false);
+    pump(2000, false);
+    uint32_t quiet = pump(58000, false);
     if (quiet == 0) {
         sendPcas("PCAS06,0");
         uint32_t woke = waitFirstByte(10000);

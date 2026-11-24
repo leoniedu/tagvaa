@@ -26,4 +26,12 @@ stopifnot(
   abs(ma[["paddling"]] - 30) / 30 < 0.2
 )
 
+# A dump saved from a serial monitor, with other output around it (review finding).
+cap <- suppressMessages(read_power_log("test/r/fixtures/power_log_capture.txt"))
+stopifnot(
+  nrow(cap) == 9,
+  identical(cap$type, log$type),
+  identical(cap$battery_mv, log$battery_mv)
+)
+
 cat("ok\n")
