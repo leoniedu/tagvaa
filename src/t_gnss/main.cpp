@@ -26,6 +26,7 @@
 
 NmeaParser nmea;
 constexpr uint32_t FIX_TIMEOUT_MS = 120000;
+constexpr uint32_t COLD_TIMEOUT_MS = 600000; // weak sky (behind a window) needs longer
 
 // Reads GNSS bytes for up to ms. Returns bytes seen. Stops early at the first fix if
 // stopAtFix; fixAt gets millis() of that fix (0 if none).
@@ -95,10 +96,10 @@ void printFix(const char *label, float seconds)
 }
 
 // Time from t0 to a fix, in s (or -1).
-float fixFrom(uint32_t t0)
+float fixFrom(uint32_t t0, uint32_t timeoutMs = FIX_TIMEOUT_MS)
 {
     uint32_t fixAt;
-    pump(FIX_TIMEOUT_MS, true, &fixAt);
+    pump(timeoutMs, true, &fixAt);
     return fixAt ? (fixAt - t0) / 1000.0f : -1;
 }
 
@@ -140,7 +141,7 @@ void setup()
     // 1. cold start
     railOn();
     uint32_t t0 = millis();
-    printFix("cold", fixFrom(t0));
+    printFix("cold", fixFrom(t0, COLD_TIMEOUT_MS));
     Serial.printf("# sentences=%lu\n", (unsigned long)nmea.sentences());
     pump(120000, false);
 

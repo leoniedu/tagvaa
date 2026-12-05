@@ -46,3 +46,27 @@ off, and the I2C lines stay high, so the accelerometer and its pull-ups
 are on the always-on supply. Milestone 6 can switch GNSS off with
 `PIN_3V3_EN` LOW without losing the stroke sensor. Current difference not
 yet measured (needs a USB power meter).
+
+## GNSS standby test (`t_gnss.uf2`)
+
+Can the AT6558R sleep between fixes by command (`$PCAS12,<s>`, CASIC 1.6.9,
+timed standby) instead of cutting `PIN_3V3_EN`? The test sends the command
+for 5, 15 and 60 min, checks whether NMEA stops, then cuts the rail for
+5 min and times the next fix. Log: `experiments/t_gnss_2026-12-04.txt`.
+
+Result (2026-12-04, indoors by a window, 4 satellites, HDOP 2.2):
+
+| Step | Result |
+|---|---|
+| First fix after power-on | 449 s (first try with a 120 s limit: no fix) |
+| `$PCAS12` standby, 5 / 15 / 60 min | ignored: ~5.5 KB of NMEA in the 10 s after, every time |
+| Early wake by UART | not applicable (never slept) |
+| Fix after 5 min with the rail off | 45 s |
+
+**Decision: A, rail off.** This AT6558R firmware does not accept `$PCAS12`,
+and the ON_OFF pin is not wired to the nRF. `m6_power` already defaults to
+`GNSS_STANDBY = false`. The fix after a 5-minute rail-off (45 s) was much
+faster than the first fix (449 s), so the module keeps some state across a
+rail-off; whether that holds after 60 min off was not tested. By a window,
+45 s is close to M6's 60 s idle-fix timeout. Run 1 will show whether idle
+fixes fail there; outdoors they should be faster.

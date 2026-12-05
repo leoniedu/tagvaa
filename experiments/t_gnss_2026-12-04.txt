@@ -1,0 +1,16 @@
+# tagvaa t_gnss: AT6558R standby vs rail-off
+# battery mv=3779
+# ttff cold s=449.2 sats=4 hdop=2.2 lat=-13.00205 lon=-38.52640 utc=1796436623
+# sentences=4712
+# sent $PCAS12,300*1D
+# standby min=5 bytes_2_to_12s_after=5504 (still talking)
+# sent $PCAS12,900*17
+# standby min=15 bytes_2_to_12s_after=5654 (still talking)
+# sent $PCAS12,3600*2B
+# standby min=60 bytes_2_to_12s_after=5466 (still talking)
+# sent $PCAS12,600*18
+# early_wake_by_uart=NA (did not sleep)
+# rail off 5 min
+# ttff rail_off_min=5 s=45.1 sats=4 hdop=2.2 lat=-13.00209 lon=-38.52630 utc=1796437246
+# decision=A (rail)
+# done
