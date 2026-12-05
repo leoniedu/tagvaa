@@ -1,0 +1,392 @@
+# tagvaa: milestone 6 (power management, LoRa, flash log)
+# radio ok
+# gnss sleep by rail off
+# advertising as "tagvaa kia_E"
+# name tagvaa kia_E addr FE:EA:EF:4A:C1:29
+# log 1 records
+# mode t_ms=1183 start->idle
+# lora n=1 ok=1
+# FIFO overrun before seq 1310
+type,uptime_s,utc_s,battery_mv,window_s,paddle_strokes_s,paddle_anchor_s,gnss_on_s,strokes,fixes_ok,fixes_failed,movement_fixes,lora_packets,ttff_mean_s,ttff_max_s,activity_max_mg
+boot,0,0,3939,0,0,0,0,0,0,0,0,0,0.0,0.0,0
+# dump end, 1 records
+# battery t_ms=60185 mv=3941
+# mode t_ms=725823 idle->paddling
+# lora n=33 ok=1
+type,uptime_s,utc_s,battery_mv,window_s,paddle_strokes_s,paddle_anchor_s,gnss_on_s,strokes,fixes_ok,fixes_failed,movement_fixes,lora_packets,ttff_mean_s,ttff_max_s,activity_max_mg
+boot,0,0,3939,0,0,0,0,0,0,0,0,0,0.0,0.0,0
+window,600,1796438052,3941,600,338,0,410,77,1,1,1,24,12.3,12.3,343
+# dump end, 2 records
+# lora n=34 ok=1
+# lora n=35 ok=1
+# lora n=36 ok=1
+# battery t_ms=780889 mv=3939
+# lora n=37 ok=1
+# lora n=38 ok=1
+# lora n=39 ok=1
+# lora n=40 ok=1
+# battery t_ms=840909 mv=3944
+# lora n=41 ok=1
+# lora n=42 ok=1
+# lora n=43 ok=1
+# battery t_ms=900929 mv=3943
+# lora n=44 ok=1
+# lora n=45 ok=1
+# lora n=46 ok=1
+# lora n=47 ok=1
+# battery t_ms=960973 mv=3946
+# lora n=48 ok=1
+# lora n=49 ok=1
+# lora n=50 ok=1
+# lora n=51 ok=1
+# mode t_ms=1018789 paddling->idle
+# battery t_ms=1021144 mv=3952
+# battery t_ms=1081339 mv=3957
+# battery t_ms=1141535 mv=3958
+# battery t_ms=1201733 mv=3962
+# battery t_ms=1261928 mv=3960
+# battery t_ms=1321932 mv=3954
+# lora n=52 ok=1
+# FIFO overrun before seq 133675
+# battery t_ms=1382073 mv=3969
+# battery t_ms=1442268 mv=3966
+# battery t_ms=1502463 mv=3969
+# battery t_ms=1562659 mv=3973
+# battery t_ms=1622854 mv=3973
+# lora n=53 ok=1
+# FIFO overrun before seq 164963
+# battery t_ms=1682854 mv=3978
+# battery t_ms=1743049 mv=3979
+# battery t_ms=1803245 mv=3975
+# battery t_ms=1863440 mv=3981
+# battery t_ms=1923635 mv=3984
+# mode t_ms=1954717 idle->paddling
+# lora n=54 ok=1
+# lora n=55 ok=1
+# battery t_ms=1983661 mv=3982
+# lora n=56 ok=1
+# lora n=57 ok=1
+# lora n=58 ok=1
+# lora n=59 ok=1
+# battery t_ms=2043717 mv=3986
+# lora n=60 ok=1
+# lora n=61 ok=1
+# lora n=62 ok=1
+# lora n=63 ok=1
+# battery t_ms=2103744 mv=3986
+# lora n=64 ok=1
+# lora n=65 ok=1
+# lora n=66 ok=1
+# lora n=67 ok=1
+# battery t_ms=2163783 mv=3988
+# lora n=68 ok=1
+# lora n=69 ok=1
+# lora n=70 ok=1
+# lora n=71 ok=1
+# battery t_ms=2223785 mv=3988
+# lora n=72 ok=1
+# lora n=73 ok=1
+# lora n=74 ok=1
+# lora n=75 ok=1
+# battery t_ms=2283843 mv=3994
+# lora n=76 ok=1
+# lora n=77 ok=1
+# lora n=78 ok=1
+# battery t_ms=2343859 mv=3995
+# lora n=79 ok=1
+# lora n=80 ok=1
+# lora n=81 ok=1
+# lora n=82 ok=1
+# battery t_ms=2403881 mv=3997
+# lora n=83 ok=1
+# lora n=84 ok=1
+# lora n=85 ok=1
+# lora n=86 ok=1
+# battery t_ms=2463903 mv=3998
+# lora n=87 ok=1
+# lora n=88 ok=1
+# lora n=89 ok=1
+# lora n=90 ok=1
+# battery t_ms=2523926 mv=4000
+# lora n=91 ok=1
+# lora n=92 ok=1
+# lora n=93 ok=1
+# lora n=94 ok=1
+# battery t_ms=2583955 mv=4004
+# lora n=95 ok=1
+# lora n=96 ok=1
+# lora n=97 ok=1
+# lora n=98 ok=1
+# battery t_ms=2643956 mv=4008
+# lora n=99 ok=1
+# lora n=100 ok=1
+# lora n=101 ok=1
+# lora n=102 ok=1
+# battery t_ms=2704000 mv=4008
+# lora n=103 ok=1
+# lora n=104 ok=1
+# lora n=105 ok=1
+# lora n=106 ok=1
+# battery t_ms=2764032 mv=4008
+# lora n=107 ok=1
+# lora n=108 ok=1
+# lora n=109 ok=1
+# lora n=110 ok=1
+# battery t_ms=2824050 mv=4012
+# lora n=111 ok=1
+# lora n=112 ok=1
+# lora n=113 ok=1
+# battery t_ms=2884086 mv=4017
+# lora n=114 ok=1
+# mode t_ms=2896801 paddling->idle
+type,uptime_s,utc_s,battery_mv,window_s,paddle_strokes_s,paddle_anchor_s,gnss_on_s,strokes,fixes_ok,fixes_failed,movement_fixes,lora_packets,ttff_mean_s,ttff_max_s,activity_max_mg
+boot,0,0,3939,0,0,0,0,0,0,0,0,0,0.0,0.0,0
+window,600,1796438052,3941,600,338,0,410,77,1,1,1,24,12.3,12.3,343
+window,1200,1796438653,3958,600,417,0,418,39,0,0,0,27,0.0,0.0,246
+window,1955,1796439407,3984,755,0,1,37,0,3,0,0,3,11.3,14.0,5
+window,2555,1796440004,4000,600,0,600,600,0,0,0,0,38,0.0,0.0,5
+# dump end, 5 records
+# battery t_ms=2944174 mv=4024
+# battery t_ms=3004370 mv=4028
+# battery t_ms=3064565 mv=4036
+# battery t_ms=3124760 mv=4038
+# battery t_ms=3184957 mv=4037
+# mode t_ms=3201442 idle->paddling
+# lora n=115 ok=1
+# lora n=116 ok=1
+# lora n=117 ok=1
+# battery t_ms=3244962 mv=4038
+# lora n=118 ok=1
+# lora n=119 ok=1
+# lora n=120 ok=1
+# lora n=121 ok=1
+# battery t_ms=3304997 mv=4039
+# lora n=122 ok=1
+# lora n=123 ok=1
+# lora n=124 ok=1
+# lora n=125 ok=1
+# battery t_ms=3365000 mv=4047
+# lora n=126 ok=1
+# mode t_ms=3387034 paddling->idle
+# battery t_ms=3425245 mv=4052
+# battery t_ms=3485440 mv=4064
+# battery t_ms=3545635 mv=4068
+# battery t_ms=3605831 mv=4067
+# battery t_ms=3666026 mv=4069
+# lora n=127 ok=1
+# FIFO overrun before seq 372101
+# battery t_ms=3726221 mv=4077
+# battery t_ms=3786418 mv=4084
+# battery t_ms=3846614 mv=4086
+# battery t_ms=3906809 mv=4093
+# battery t_ms=3967004 mv=4097
+# mode t_ms=4005651 idle->paddling
+# lora n=128 ok=1
+# lora n=129 ok=1
+# battery t_ms=4027050 mv=4095
+# lora n=130 ok=1
+# lora n=131 ok=1
+# lora n=132 ok=1
+# lora n=133 ok=1
+# battery t_ms=4087099 mv=4100
+# lora n=134 ok=1
+# lora n=135 ok=1
+# lora n=136 ok=1
+# battery t_ms=4147151 mv=4103
+# lora n=137 ok=1
+# lora n=138 ok=1
+# lora n=139 ok=1
+# mode t_ms=4186314 paddling->idle
+# battery t_ms=4207251 mv=4114
+# battery t_ms=4267447 mv=4120
+# battery t_ms=4327642 mv=4129
+# battery t_ms=4387839 mv=4134
+# battery t_ms=4448035 mv=4140
+# lora n=140 ok=1
+# FIFO overrun before seq 452417
+# battery t_ms=4508250 mv=4140
+# battery t_ms=4568445 mv=4150
+# battery t_ms=4628640 mv=4163
+# battery t_ms=4688835 mv=4160
+# battery t_ms=4749032 mv=4170
+# lora n=141 ok=1
+# FIFO overrun before seq 483817
+# battery t_ms=4809275 mv=4173
+# battery t_ms=4869470 mv=4176
+# battery t_ms=4929666 mv=4175
+# battery t_ms=4989861 mv=4185
+# battery t_ms=5050056 mv=4184
+# lora n=142 ok=1
+# FIFO overrun before seq 514008
+# battery t_ms=5110304 mv=4185
+# battery t_ms=5170500 mv=4186
+# battery t_ms=5230695 mv=4190
+# battery t_ms=5290890 mv=4190
+# battery t_ms=5351085 mv=4192
+# battery t_ms=5411100 mv=4195
+# lora n=143 ok=1
+# FIFO overrun before seq 545404
+# battery t_ms=5471236 mv=4194
+# battery t_ms=5531431 mv=4197
+# battery t_ms=5591626 mv=4205
+# battery t_ms=5651822 mv=4206
+# battery t_ms=5712018 mv=4207
+# lora n=144 ok=1
+# mode t_ms=5738463 idle->paddling
+# lora n=145 ok=1
+# lora n=146 ok=1
+# battery t_ms=5772028 mv=4203
+# lora n=147 ok=1
+# lora n=148 ok=1
+# lora n=149 ok=1
+# lora n=150 ok=1
+# battery t_ms=5832078 mv=4204
+# lora n=151 ok=1
+# lora n=152 ok=1
+# lora n=153 ok=1
+# battery t_ms=5892118 mv=4210
+# lora n=154 ok=1
+# lora n=155 ok=1
+# mode t_ms=5919834 paddling->idle
+# battery t_ms=5952288 mv=4210
+# battery t_ms=6012483 mv=4214
+# battery t_ms=6072678 mv=4210
+# battery t_ms=6132875 mv=4211
+# battery t_ms=6193070 mv=4215
+# lora n=156 ok=1
+# FIFO overrun before seq 626844
+# battery t_ms=6253271 mv=4218
+# battery t_ms=6313466 mv=4220
+# battery t_ms=6373665 mv=4214
+# battery t_ms=6433860 mv=4220
+# battery t_ms=6494055 mv=4222
+# mode t_ms=6541574 idle->paddling
+# lora n=157 ok=1
+# battery t_ms=6554108 mv=4218
+# lora n=158 ok=1
+# lora n=159 ok=1
+# lora n=160 ok=1
+# lora n=161 ok=1
+# battery t_ms=6614114 mv=4217
+# lora n=162 ok=1
+# lora n=163 ok=1
+# lora n=164 ok=1
+# lora n=165 ok=1
+# battery t_ms=6674172 mv=4222
+# lora n=166 ok=1
+# lora n=167 ok=1
+# lora n=168 ok=1
+# lora n=169 ok=1
+# battery t_ms=6734212 mv=4220
+# lora n=170 ok=1
+# lora n=171 ok=1
+# lora n=172 ok=1
+# lora n=173 ok=1
+# battery t_ms=6794244 mv=4219
+# lora n=174 ok=1
+# lora n=175 ok=1
+# lora n=176 ok=1
+# battery t_ms=6854256 mv=4220
+# lora n=177 ok=1
+# lora n=178 ok=1
+# lora n=179 ok=1
+# mode t_ms=6887580 paddling->idle
+# battery t_ms=6914275 mv=4226
+# battery t_ms=6974472 mv=4228
+# battery t_ms=7034667 mv=4231
+# battery t_ms=7094863 mv=4227
+# battery t_ms=7155058 mv=4233
+# lora n=180 ok=1
+# FIFO overrun before seq 723999
+# battery t_ms=7215125 mv=4236
+# battery t_ms=7275322 mv=4232
+# battery t_ms=7335517 mv=4233
+# battery t_ms=7395712 mv=4233
+# battery t_ms=7455908 mv=4237
+# lora n=181 ok=1
+# FIFO overrun before seq 755509
+# battery t_ms=7516087 mv=4232
+# battery t_ms=7576283 mv=4233
+# battery t_ms=7636478 mv=4236
+# battery t_ms=7696673 mv=4238
+# battery t_ms=7756869 mv=4241
+# battery t_ms=7816875 mv=4233
+# lora n=182 ok=1
+# FIFO overrun before seq 787219
+# battery t_ms=7876882 mv=4237
+# battery t_ms=7937078 mv=4239
+# battery t_ms=7997273 mv=4240
+# battery t_ms=8057468 mv=4238
+# battery t_ms=8117664 mv=4245
+# lora n=183 ok=1
+# FIFO overrun before seq 818224
+# battery t_ms=8177844 mv=4235
+# battery t_ms=8238040 mv=4242
+# battery t_ms=8298235 mv=4239
+# battery t_ms=8358430 mv=4240
+# battery t_ms=8418625 mv=4243
+# lora n=184 ok=1
+# FIFO overrun before seq 852255
+# battery t_ms=8478696 mv=4225
+# battery t_ms=8538891 mv=4226
+# battery t_ms=8599086 mv=4224
+# battery t_ms=8659282 mv=4223
+# battery t_ms=8719477 mv=4224
+# lora n=185 ok=1
+# FIFO overrun before seq 883365
+# battery t_ms=8779563 mv=4224
+# battery t_ms=8839759 mv=4221
+# battery t_ms=8899955 mv=4227
+# battery t_ms=8960150 mv=4224
+# battery t_ms=9020345 mv=4223
+# battery t_ms=9080388 mv=4219
+# lora n=186 ok=1
+# FIFO overrun before seq 914080
+# battery t_ms=9140579 mv=4225
+# battery t_ms=9200774 mv=4223
+# battery t_ms=9260969 mv=4223
+# battery t_ms=9321165 mv=4224
+# battery t_ms=9381360 mv=4223
+# lora n=187 ok=1
+# FIFO overrun before seq 944896
+# battery t_ms=9441601 mv=4224
+# battery t_ms=9501796 mv=4219
+# battery t_ms=9561992 mv=4227
+# battery t_ms=9622187 mv=4223
+# battery t_ms=9682382 mv=4219
+# lora n=188 ok=1
+# FIFO overrun before seq 976212
+# battery t_ms=9742400 mv=4221
+# battery t_ms=9802596 mv=4220
+# battery t_ms=9862791 mv=4224
+# battery t_ms=9922987 mv=4220
+# battery t_ms=9983182 mv=4221
+# lora n=189 ok=1
+# FIFO overrun before seq 1007436
+# battery t_ms=10043245 mv=4223
+# battery t_ms=10103442 mv=4220
+# battery t_ms=10163639 mv=4216
+# battery t_ms=10223834 mv=4217
+# battery t_ms=10284030 mv=4217
+# lora n=190 ok=1
+# FIFO overrun before seq 1038858
+# battery t_ms=10344253 mv=4216
+# battery t_ms=10404449 mv=4221
+# battery t_ms=10464644 mv=4217
+# battery t_ms=10524839 mv=4224
+# battery t_ms=10585037 mv=4218
+# mode t_ms=10633840 idle->paddling
+# lora n=191 ok=1
+# battery t_ms=10645064 mv=4213
+# lora n=192 ok=1
+# lora n=193 ok=1
+# lora n=194 ok=1
+# lora n=195 ok=1
+# battery t_ms=10705074 mv=4211
+# lora n=196 ok=1
+# lora n=197 ok=1
+# lora n=198 ok=1
+# lora n=199 ok=1
+# battery t_ms=10765104 mv=4216
+# lora n=200 ok=1
+# lora n=201 ok=1

@@ -1,0 +1,661 @@
+# radio ok
+# gnss sleep by rail off
+# advertising as "tagvaa kia_E"
+# name tagvaa kia_E addr FE:EA:EF:4A:C1:29
+# log 53 records
+# mode t_ms=1174 start->idle
+# battery t_ms=60011 mv=4220
+# idle_fix t_ms=62015 ok=0 ttff_s=60.0 movement=0
+# lora n=1 ok=1
+# FIFO overrun before seq 6146
+# battery t_ms=120030 mv=4225
+# battery t_ms=180225 mv=4224
+# battery t_ms=240421 mv=4226
+# battery t_ms=300618 mv=4230
+# battery t_ms=360813 mv=4229
+# battery t_ms=420862 mv=4231
+# idle_fix t_ms=423057 ok=0 ttff_s=60.0 movement=0
+# lora n=2 ok=1
+# FIFO overrun before seq 42498
+# battery t_ms=481073 mv=4234
+# battery t_ms=541268 mv=4231
+# battery t_ms=601464 mv=4232
+# battery t_ms=661661 mv=4235
+# battery t_ms=721856 mv=4236
+# battery t_ms=782051 mv=4236
+# battery t_ms=842248 mv=4236
+# battery t_ms=902443 mv=4237
+# battery t_ms=962638 mv=4238
+# battery t_ms=1022833 mv=4241
+# battery t_ms=1082833 mv=4234
+# idle_fix t_ms=1084041 ok=1 ttff_s=60.6 movement=0 lat=-13.002081 lon=-38.527073 sats=4 hdop=1.5 speed=0.19 anchor_m=-1 mode=idle
+# lora n=3 ok=1
+# FIFO overrun before seq 109060
+# battery t_ms=1142841 mv=4240
+# battery t_ms=1203037 mv=4237
+# battery t_ms=1263232 mv=4242
+# battery t_ms=1323427 mv=4241
+# battery t_ms=1383623 mv=4229
+# idle_fix t_ms=1404047 ok=1 ttff_s=19.4 movement=0 lat=-13.001942 lon=-38.527256 sats=4 hdop=1.8 speed=0.37 anchor_m=-1 mode=idle
+# lora n=4 ok=1
+# FIFO overrun before seq 141281
+# battery t_ms=1443743 mv=4234
+# battery t_ms=1503938 mv=4226
+# battery t_ms=1564133 mv=4230
+# battery t_ms=1624329 mv=4228
+# battery t_ms=1684524 mv=4230
+# idle_fix t_ms=1722010 ok=1 ttff_s=17.4 movement=0 lat=-13.001817 lon=-38.527514 sats=4 hdop=1.9 speed=0.37 anchor_m=-1 mode=idle
+# lora n=5 ok=1
+# FIFO overrun before seq 173293
+# battery t_ms=1744693 mv=4232
+# battery t_ms=1804888 mv=4230
+# battery t_ms=1865083 mv=4230
+# battery t_ms=1925279 mv=4226
+# battery t_ms=1985474 mv=4227
+# idle_fix t_ms=2041057 ok=1 ttff_s=18.5 movement=0 lat=-13.001965 lon=-38.527091 sats=4 hdop=2.0 speed=0.45 anchor_m=-1 mode=idle
+# lora n=6 ok=1
+# FIFO overrun before seq 205408
+# battery t_ms=2045682 mv=4227
+# battery t_ms=2105877 mv=4224
+# battery t_ms=2166073 mv=4228
+# battery t_ms=2226268 mv=4225
+# battery t_ms=2286463 mv=4227
+# battery t_ms=2346507 mv=4221
+# idle_fix t_ms=2368008 ok=1 ttff_s=26.4 movement=0 lat=-13.001711 lon=-38.527353 sats=4 hdop=2.1 speed=0.46 anchor_m=-1 mode=idle
+# lora n=7 ok=1
+# FIFO overrun before seq 238331
+# battery t_ms=2406657 mv=4225
+# battery t_ms=2466852 mv=4229
+# battery t_ms=2527047 mv=4224
+# battery t_ms=2587243 mv=4225
+# battery t_ms=2647438 mv=4223
+# battery t_ms=2707458 mv=4216
+# idle_fix t_ms=2724012 ok=1 ttff_s=55.5 movement=0 lat=-13.002243 lon=-38.526406 sats=4 hdop=1.8 speed=0.61 anchor_m=-1 mode=idle
+# lora n=8 ok=1
+# FIFO overrun before seq 274170
+# battery t_ms=2767633 mv=4224
+# battery t_ms=2827828 mv=4226
+# battery t_ms=2888023 mv=4219
+# battery t_ms=2948218 mv=4224
+# battery t_ms=3008414 mv=4226
+# idle_fix t_ms=3063020 ok=1 ttff_s=38.5 movement=0 lat=-13.001942 lon=-38.526759 sats=4 hdop=1.5 speed=0.48 anchor_m=-1 mode=idle
+# lora n=9 ok=1
+# FIFO overrun before seq 308299
+# battery t_ms=3068430 mv=4222
+# battery t_ms=3128625 mv=4225
+# battery t_ms=3188821 mv=4222
+# battery t_ms=3249016 mv=4221
+# battery t_ms=3309211 mv=4221
+# battery t_ms=3369232 mv=4219
+# idle_fix t_ms=3384058 ok=1 ttff_s=20.5 movement=0 lat=-13.001890 lon=-38.526787 sats=4 hdop=1.4 speed=0.55 anchor_m=-1 mode=idle
+# lora n=10 ok=1
+# FIFO overrun before seq 340617
+# battery t_ms=3429250 mv=4223
+# battery t_ms=3489445 mv=4224
+# battery t_ms=3549640 mv=4224
+# battery t_ms=3609837 mv=4222
+# battery t_ms=3670033 mv=4224
+# idle_fix t_ms=3716002 ok=1 ttff_s=31.4 movement=0 lat=-13.001681 lon=-38.526619 sats=4 hdop=1.3 speed=0.15 anchor_m=-1 mode=idle
+# lora n=11 ok=1
+# FIFO overrun before seq 374049
+# battery t_ms=3730048 mv=4222
+# battery t_ms=3790244 mv=4226
+# battery t_ms=3850439 mv=4224
+# battery t_ms=3910634 mv=4221
+# battery t_ms=3970830 mv=4219
+# battery t_ms=4030836 mv=4211
+# idle_fix t_ms=4077005 ok=0 ttff_s=60.0 movement=0
+# lora n=12 ok=1
+# FIFO overrun before seq 410397
+# battery t_ms=4091052 mv=4219
+# battery t_ms=4151248 mv=4217
+# battery t_ms=4211444 mv=4220
+# battery t_ms=4271639 mv=4219
+# battery t_ms=4331834 mv=4221
+# battery t_ms=4391862 mv=4216
+# idle_fix t_ms=4414029 ok=1 ttff_s=36.5 movement=0 lat=-13.001432 lon=-38.527104 sats=4 hdop=1.3 speed=0.15 anchor_m=-1 mode=idle
+# lora n=13 ok=1
+# FIFO overrun before seq 444335
+# battery t_ms=4451892 mv=4221
+# battery t_ms=4512087 mv=4221
+# battery t_ms=4572283 mv=4221
+# battery t_ms=4632478 mv=4220
+# battery t_ms=4692673 mv=4220
+# idle_fix t_ms=4745007 ok=1 ttff_s=30.5 movement=0 lat=-13.001581 lon=-38.526972 sats=6 hdop=1.1 speed=0.59 anchor_m=-1 mode=idle
+# lora n=14 ok=1
+# FIFO overrun before seq 477654
+# battery t_ms=4752772 mv=4219
+# battery t_ms=4812967 mv=4221
+# battery t_ms=4873163 mv=4216
+# battery t_ms=4933358 mv=4219
+# battery t_ms=4993554 mv=4216
+# battery t_ms=5053580 mv=4210
+# idle_fix t_ms=5101013 ok=1 ttff_s=55.4 movement=0 lat=-13.001739 lon=-38.527211 sats=5 hdop=1.3 speed=0.12 anchor_m=-1 mode=idle
+# lora n=15 ok=1
+# FIFO overrun before seq 513507
+# battery t_ms=5113750 mv=4219
+# battery t_ms=5173946 mv=4218
+# battery t_ms=5234141 mv=4220
+# battery t_ms=5294336 mv=4221
+# battery t_ms=5354532 mv=4224
+# battery t_ms=5414582 mv=4217
+# idle_fix t_ms=5462037 ok=0 ttff_s=60.0 movement=0
+# lora n=16 ok=1
+# FIFO overrun before seq 549854
+# battery t_ms=5474774 mv=4215
+# battery t_ms=5534970 mv=4224
+# battery t_ms=5595166 mv=4217
+# battery t_ms=5655361 mv=4215
+# battery t_ms=5715556 mv=4216
+# battery t_ms=5775579 mv=4211
+# idle_fix t_ms=5784010 ok=1 ttff_s=21.4 movement=0 lat=-13.001812 lon=-38.527215 sats=4 hdop=1.8 speed=0.81 anchor_m=-1 mode=idle
+# lora n=17 ok=1
+# FIFO overrun before seq 582269
+# battery t_ms=5835745 mv=4217
+# battery t_ms=5895940 mv=4218
+# battery t_ms=5956135 mv=4217
+# battery t_ms=6016332 mv=4216
+# battery t_ms=6076527 mv=4219
+# battery t_ms=6136550 mv=4209
+# idle_fix t_ms=6145056 ok=0 ttff_s=60.0 movement=0
+# lora n=18 ok=1
+# FIFO overrun before seq 618621
+# battery t_ms=6196791 mv=4213
+# battery t_ms=6256986 mv=4220
+# battery t_ms=6317181 mv=4219
+# battery t_ms=6377376 mv=4217
+# battery t_ms=6437572 mv=4224
+# battery t_ms=6497619 mv=4209
+# idle_fix t_ms=6506049 ok=0 ttff_s=60.0 movement=0
+# lora n=19 ok=1
+# FIFO overrun before seq 654965
+# battery t_ms=6557783 mv=4215
+# battery t_ms=6617978 mv=4215
+# battery t_ms=6678173 mv=4211
+# battery t_ms=6738369 mv=4210
+# battery t_ms=6798565 mv=4216
+# battery t_ms=6858760 mv=4213
+# battery t_ms=6918956 mv=4213
+# battery t_ms=6979152 mv=4211
+# battery t_ms=7039347 mv=4212
+# battery t_ms=7099542 mv=4214
+# battery t_ms=7159549 mv=4207
+# idle_fix t_ms=7167019 ok=0 ttff_s=60.0 movement=0
+# lora n=20 ok=1
+# FIFO overrun before seq 721521
+# battery t_ms=7219802 mv=4211
+# battery t_ms=7279998 mv=4215
+# battery t_ms=7340193 mv=4216
+# battery t_ms=7400388 mv=4214
+# battery t_ms=7460583 mv=4215
+# battery t_ms=7520779 mv=4213
+# battery t_ms=7580974 mv=4215
+# battery t_ms=7641171 mv=4214
+# battery t_ms=7701367 mv=4213
+# battery t_ms=7761562 mv=4214
+# battery t_ms=7821757 mv=4216
+# battery t_ms=7881952 mv=4214
+# battery t_ms=7942149 mv=4212
+# battery t_ms=8002344 mv=4213
+# battery t_ms=8062540 mv=4213
+# battery t_ms=8122736 mv=4211
+# battery t_ms=8182931 mv=4210
+# battery t_ms=8243126 mv=4211
+# battery t_ms=8303323 mv=4212
+# battery t_ms=8363518 mv=4213
+# battery t_ms=8423571 mv=4205
+# idle_fix t_ms=8428023 ok=0 ttff_s=60.0 movement=0
+# lora n=21 ok=1
+# FIFO overrun before seq 848531
+# battery t_ms=8483682 mv=4211
+# battery t_ms=8543878 mv=4211
+# battery t_ms=8604075 mv=4212
+# battery t_ms=8664270 mv=4211
+# battery t_ms=8724465 mv=4214
+# battery t_ms=8784661 mv=4213
+# battery t_ms=8844857 mv=4210
+# battery t_ms=8905052 mv=4215
+# battery t_ms=8965248 mv=4210
+# battery t_ms=9025443 mv=4211
+# battery t_ms=9085638 mv=4214
+# battery t_ms=9145833 mv=4212
+# battery t_ms=9206029 mv=4209
+# battery t_ms=9266224 mv=4209
+# battery t_ms=9326419 mv=4215
+# battery t_ms=9386615 mv=4214
+# battery t_ms=9446810 mv=4213
+# battery t_ms=9507005 mv=4211
+# battery t_ms=9567201 mv=4212
+# battery t_ms=9627396 mv=4207
+# battery t_ms=9687591 mv=4212
+# battery t_ms=9747787 mv=4212
+# battery t_ms=9807982 mv=4211
+# battery t_ms=9868177 mv=4212
+# battery t_ms=9928374 mv=4209
+# battery t_ms=9988569 mv=4207
+# battery t_ms=10048764 mv=4207
+# battery t_ms=10108959 mv=4210
+# battery t_ms=10169156 mv=4211
+# battery t_ms=10229351 mv=4209
+# battery t_ms=10289546 mv=4211
+# battery t_ms=10349742 mv=4214
+# battery t_ms=10409937 mv=4213
+# battery t_ms=10470133 mv=4216
+# battery t_ms=10530329 mv=4207
+# battery t_ms=10590524 mv=4211
+# battery t_ms=10650719 mv=4209
+# battery t_ms=10710915 mv=4210
+# battery t_ms=10771110 mv=4210
+# battery t_ms=10831123 mv=4203
+# idle_fix t_ms=10846046 ok=1 ttff_s=17.4 movement=0 lat=-13.001696 lon=-38.526639 sats=5 hdop=2.0 speed=0.42 anchor_m=-1 mode=idle
+# lora n=22 ok=1
+# FIFO overrun before seq 1092087
+# battery t_ms=10891238 mv=4211
+# battery t_ms=10951434 mv=4208
+# battery t_ms=11011630 mv=4208
+# battery t_ms=11071826 mv=4207
+# battery t_ms=11132023 mv=4211
+# idle_fix t_ms=11181058 ok=1 ttff_s=34.4 movement=0 lat=-13.001552 lon=-38.526956 sats=4 hdop=5.1 speed=0.13 anchor_m=-1 mode=idle
+# lora n=23 ok=1
+# FIFO overrun before seq 1125823
+# battery t_ms=11192225 mv=4202
+# battery t_ms=11252420 mv=4206
+# battery t_ms=11312616 mv=4208
+# battery t_ms=11372811 mv=4210
+# battery t_ms=11433006 mv=4207
+# battery t_ms=11493036 mv=4205
+# idle_fix t_ms=11519025 ok=1 ttff_s=37.3 movement=0 lat=-13.001706 lon=-38.527272 sats=4 hdop=3.8 speed=0.02 anchor_m=-1 mode=idle
+# lora n=24 ok=1
+# FIFO overrun before seq 1159846
+# battery t_ms=11553224 mv=4209
+# battery t_ms=11613419 mv=4212
+# battery t_ms=11673615 mv=4207
+# battery t_ms=11733810 mv=4206
+# battery t_ms=11794005 mv=4201
+# idle_fix t_ms=11832058 ok=1 ttff_s=12.3 movement=0 lat=-13.001699 lon=-38.527220 sats=4 hdop=3.8 speed=0.09 anchor_m=-1 mode=idle
+# lora n=25 ok=1
+# FIFO overrun before seq 1191361
+# battery t_ms=11854217 mv=4208
+# battery t_ms=11914414 mv=4209
+# battery t_ms=11974609 mv=4207
+# battery t_ms=12034804 mv=4211
+# battery t_ms=12095000 mv=4206
+# idle_fix t_ms=12144037 ok=1 ttff_s=11.3 movement=0 lat=-13.001449 lon=-38.527190 sats=5 hdop=3.1 speed=0.03 anchor_m=-1 mode=idle
+# lora n=26 ok=1
+# FIFO overrun before seq 1222776
+# battery t_ms=12155204 mv=4208
+# battery t_ms=12215399 mv=4205
+# battery t_ms=12275593 mv=4207
+# battery t_ms=12335789 mv=4204
+# battery t_ms=12395984 mv=4208
+# idle_fix t_ms=12456030 ok=1 ttff_s=11.4 movement=0 lat=-13.001769 lon=-38.527272 sats=4 hdop=3.7 speed=0.12 anchor_m=-1 mode=idle
+# lora n=27 ok=1
+# battery t_ms=12456030 mv=4201
+# FIFO overrun before seq 1254187
+# battery t_ms=12516139 mv=4208
+# battery t_ms=12576334 mv=4208
+# battery t_ms=12636530 mv=4207
+# battery t_ms=12696725 mv=4206
+# battery t_ms=12756779 mv=4203
+# idle_fix t_ms=12768026 ok=1 ttff_s=11.4 movement=0 lat=-13.001589 lon=-38.527116 sats=4 hdop=3.5 speed=1.29 anchor_m=-1 mode=idle
+# lora n=28 ok=1
+# FIFO overrun before seq 1285602
+# battery t_ms=12816880 mv=4206
+# battery t_ms=12877076 mv=4204
+# battery t_ms=12937272 mv=4206
+# battery t_ms=12997467 mv=4202
+# battery t_ms=13057663 mv=4205
+# idle_fix t_ms=13086028 ok=1 ttff_s=17.4 movement=0 lat=-13.002041 lon=-38.527330 sats=4 hdop=3.4 speed=0.72 anchor_m=-1 mode=idle
+# lora n=29 ok=1
+# FIFO overrun before seq 1317615
+# battery t_ms=13117872 mv=4205
+# battery t_ms=13178067 mv=4204
+# battery t_ms=13238262 mv=4203
+# battery t_ms=13298458 mv=4205
+# battery t_ms=13358654 mv=4209
+# idle_fix t_ms=13410001 ok=1 ttff_s=23.4 movement=0 lat=-13.002667 lon=-38.527725 sats=4 hdop=3.3 speed=0.62 anchor_m=-1 mode=idle
+# lora n=30 ok=1
+# FIFO overrun before seq 1350237
+# battery t_ms=13418814 mv=4209
+# battery t_ms=13479011 mv=4213
+# battery t_ms=13539207 mv=4204
+# battery t_ms=13599402 mv=4205
+# battery t_ms=13659597 mv=4204
+# battery t_ms=13719604 mv=4199
+# idle_fix t_ms=13722041 ok=1 ttff_s=11.4 movement=0 lat=-13.001786 lon=-38.527131 sats=4 hdop=3.2 speed=0.44 anchor_m=-1 mode=idle
+# lora n=31 ok=1
+# FIFO overrun before seq 1381661
+# battery t_ms=13779795 mv=4204
+# battery t_ms=13839991 mv=4201
+# battery t_ms=13900186 mv=4203
+# battery t_ms=13960381 mv=4209
+# battery t_ms=14020577 mv=4205
+# battery t_ms=14080598 mv=4198
+# idle_fix t_ms=14083036 ok=0 ttff_s=60.0 movement=0
+# lora n=32 ok=1
+# FIFO overrun before seq 1418010
+# battery t_ms=14140791 mv=4204
+# battery t_ms=14200986 mv=4206
+# battery t_ms=14261181 mv=4201
+# battery t_ms=14321376 mv=4206
+# battery t_ms=14381572 mv=4202
+# battery t_ms=14441616 mv=4197
+# idle_fix t_ms=14444031 ok=0 ttff_s=60.0 movement=0
+# lora n=33 ok=1
+# FIFO overrun before seq 1454357
+# battery t_ms=14501785 mv=4205
+# battery t_ms=14561980 mv=4201
+# battery t_ms=14622175 mv=4204
+# battery t_ms=14682371 mv=4203
+# battery t_ms=14742566 mv=4205
+# battery t_ms=14802761 mv=4202
+# battery t_ms=14862957 mv=4202
+# battery t_ms=14923152 mv=4201
+# battery t_ms=14983347 mv=4203
+# battery t_ms=15043542 mv=4204
+# idle_fix t_ms=15078055 ok=1 ttff_s=33.4 movement=0 lat=-13.002248 lon=-38.527292 sats=4 hdop=4.7 speed=0.78 anchor_m=-1 mode=idle
+# lora n=34 ok=1
+# FIFO overrun before seq 1518210
+# battery t_ms=15103618 mv=4202
+# battery t_ms=15163815 mv=4205
+# battery t_ms=15224010 mv=4204
+# battery t_ms=15284207 mv=4202
+# battery t_ms=15344402 mv=4202
+# idle_fix t_ms=15403012 ok=1 ttff_s=24.3 movement=0 lat=-13.001849 lon=-38.527418 sats=4 hdop=4.1 speed=2.01 anchor_m=-1 mode=idle
+# lora n=35 ok=1
+# FIFO overrun before seq 1550939
+# battery t_ms=15404496 mv=4202
+# battery t_ms=15464692 mv=4200
+# battery t_ms=15524887 mv=4202
+# battery t_ms=15585083 mv=4205
+# battery t_ms=15645278 mv=4201
+# battery t_ms=15705312 mv=4198
+# idle_fix t_ms=15720007 ok=1 ttff_s=16.4 movement=0 lat=-13.002427 lon=-38.527688 sats=5 hdop=2.2 speed=0.61 anchor_m=-1 mode=idle
+# lora n=36 ok=1
+# FIFO overrun before seq 1582865
+# battery t_ms=15765461 mv=4199
+# battery t_ms=15825658 mv=4206
+# battery t_ms=15885853 mv=4204
+# battery t_ms=15946049 mv=4198
+# battery t_ms=16006246 mv=4200
+# idle_fix t_ms=16032053 ok=1 ttff_s=11.4 movement=0 lat=-13.001944 lon=-38.527244 sats=4 hdop=2.4 speed=0.26 anchor_m=-1 mode=idle
+# lora n=37 ok=1
+# FIFO overrun before seq 1614289
+# battery t_ms=16066252 mv=4203
+# battery t_ms=16126448 mv=4203
+# battery t_ms=16186644 mv=4198
+# battery t_ms=16246839 mv=4199
+# battery t_ms=16307035 mv=4204
+# idle_fix t_ms=16344029 ok=1 ttff_s=11.3 movement=0 lat=-13.001750 lon=-38.527366 sats=4 hdop=2.5 speed=0.97 anchor_m=-1 mode=idle
+# lora n=38 ok=1
+# FIFO overrun before seq 1645707
+# battery t_ms=16367235 mv=4199
+# battery t_ms=16427430 mv=4201
+# battery t_ms=16487625 mv=4204
+# battery t_ms=16547821 mv=4201
+# battery t_ms=16608016 mv=4200
+# idle_fix t_ms=16657012 ok=1 ttff_s=12.4 movement=0 lat=-13.001667 lon=-38.527184 sats=4 hdop=2.6 speed=4.04 anchor_m=-1 mode=idle
+# lora n=39 ok=1
+# FIFO overrun before seq 1677219
+# battery t_ms=16668180 mv=4201
+# battery t_ms=16728375 mv=4200
+# battery t_ms=16788571 mv=4201
+# battery t_ms=16848766 mv=4196
+# battery t_ms=16908961 mv=4202
+# battery t_ms=16968998 mv=4197
+# idle_fix t_ms=16994036 ok=1 ttff_s=36.4 movement=0 lat=-13.001542 lon=-38.527612 sats=4 hdop=3.8 speed=0.12 anchor_m=-1 mode=idle
+# lora n=40 ok=1
+# FIFO overrun before seq 1711153
+# battery t_ms=17029020 mv=4203
+# battery t_ms=17089215 mv=4200
+# battery t_ms=17149411 mv=4198
+# battery t_ms=17209606 mv=4200
+# battery t_ms=17269801 mv=4200
+# idle_fix t_ms=17318000 ok=1 ttff_s=23.3 movement=0 lat=-13.001590 lon=-38.527043 sats=5 hdop=2.0 speed=1.65 anchor_m=-1 mode=idle
+# lora n=41 ok=1
+# FIFO overrun before seq 1743776
+# battery t_ms=17329952 mv=4198
+# battery t_ms=17390147 mv=4198
+# battery t_ms=17450342 mv=4202
+# battery t_ms=17510538 mv=4203
+# battery t_ms=17570733 mv=4197
+# battery t_ms=17630764 mv=4190
+# idle_fix t_ms=17655034 ok=1 ttff_s=36.4 movement=0 lat=-13.002237 lon=-38.526773 sats=6 hdop=1.6 speed=0.22 anchor_m=-1 mode=idle
+# lora n=42 ok=1
+# FIFO overrun before seq 1777718
+# battery t_ms=17690804 mv=4198
+# battery t_ms=17751000 mv=4201
+# battery t_ms=17811195 mv=4199
+# battery t_ms=17871390 mv=4204
+# battery t_ms=17931585 mv=4201
+# idle_fix t_ms=17970038 ok=1 ttff_s=14.3 movement=0 lat=-13.002076 lon=-38.527020 sats=6 hdop=1.8 speed=1.03 anchor_m=5 mode=idle
+# lora n=43 ok=1
+# FIFO overrun before seq 1809435
+# battery t_ms=17991673 mv=4195
+# battery t_ms=18051871 mv=4203
+# battery t_ms=18112066 mv=4196
+# battery t_ms=18172261 mv=4195
+# battery t_ms=18232457 mv=4196
+# battery t_ms=18292514 mv=4193
+# idle_fix t_ms=18327009 ok=1 ttff_s=56.3 movement=0 lat=-13.001990 lon=-38.527712 sats=6 hdop=2.0 speed=0.67 anchor_m=81 mode=idle
+# lora n=44 ok=1
+# FIFO overrun before seq 1845388
+# battery t_ms=18352573 mv=4198
+# battery t_ms=18412768 mv=4195
+# battery t_ms=18472965 mv=4199
+# battery t_ms=18533162 mv=4193
+# battery t_ms=18593357 mv=4196
+# battery t_ms=18653393 mv=4190
+# idle_fix t_ms=18688056 ok=0 ttff_s=60.0 movement=0
+# lora n=45 ok=1
+# FIFO overrun before seq 1881751
+# battery t_ms=18713619 mv=4197
+# battery t_ms=18773815 mv=4198
+# battery t_ms=18834011 mv=4200
+# battery t_ms=18894207 mv=4198
+# battery t_ms=18954402 mv=4200
+# battery t_ms=19014434 mv=4189
+# idle_fix t_ms=19049002 ok=0 ttff_s=60.0 movement=0
+# lora n=46 ok=1
+# FIFO overrun before seq 1918105
+# battery t_ms=19074565 mv=4196
+# battery t_ms=19134760 mv=4196
+# battery t_ms=19194956 mv=4193
+# battery t_ms=19255152 mv=4197
+# battery t_ms=19315348 mv=4195
+# battery t_ms=19375543 mv=4195
+# battery t_ms=19435739 mv=4202
+# battery t_ms=19495934 mv=4197
+# battery t_ms=19556130 mv=4201
+# battery t_ms=19616326 mv=4195
+# idle_fix t_ms=19664059 ok=1 ttff_s=14.4 movement=0 lat=-13.001896 lon=-38.527246 sats=5 hdop=2.3 speed=0.38 anchor_m=36 mode=idle
+# lora n=47 ok=1
+# FIFO overrun before seq 1980052
+# battery t_ms=19676536 mv=4198
+# battery t_ms=19736731 mv=4194
+# battery t_ms=19796926 mv=4195
+# battery t_ms=19857122 mv=4194
+# battery t_ms=19917318 mv=4195
+# idle_fix t_ms=19976021 ok=1 ttff_s=11.3 movement=0 lat=-13.001686 lon=-38.527502 sats=4 hdop=5.8 speed=0.11 anchor_m=72 mode=idle
+# lora n=48 ok=1
+# FIFO overrun before seq 2011463
+# battery t_ms=19977506 mv=4194
+# battery t_ms=20037702 mv=4201
+# battery t_ms=20097897 mv=4194
+# battery t_ms=20158092 mv=4195
+# battery t_ms=20218289 mv=4193
+# battery t_ms=20278345 mv=4190
+# idle_fix t_ms=20294012 ok=1 ttff_s=17.3 movement=0 lat=-13.001732 lon=-38.527400 sats=4 hdop=6.0 speed=1.20 anchor_m=60 mode=idle
+# lora n=49 ok=1
+# FIFO overrun before seq 2043492
+# battery t_ms=20338418 mv=4196
+# battery t_ms=20398614 mv=4197
+# battery t_ms=20458809 mv=4193
+# battery t_ms=20519004 mv=4193
+# battery t_ms=20579200 mv=4197
+# idle_fix t_ms=20604020 ok=1 ttff_s=9.4 movement=0 lat=-13.001810 lon=-38.527284 sats=5 hdop=1.6 speed=0.20 anchor_m=45 mode=idle
+# lora n=50 ok=1
+# FIFO overrun before seq 2074712
+# battery t_ms=20639267 mv=4191
+# battery t_ms=20699463 mv=4197
+# battery t_ms=20759659 mv=4197
+# battery t_ms=20819854 mv=4192
+# battery t_ms=20880049 mv=4195
+# idle_fix t_ms=20922013 ok=1 ttff_s=17.3 movement=0 lat=-13.002023 lon=-38.527182 sats=4 hdop=2.1 speed=0.35 anchor_m=24 mode=idle
+# lora n=51 ok=1
+# FIFO overrun before seq 2106739
+# battery t_ms=20940248 mv=4196
+# battery t_ms=21000443 mv=4193
+# battery t_ms=21060638 mv=4196
+# battery t_ms=21120833 mv=4196
+# battery t_ms=21181029 mv=4193
+# idle_fix t_ms=21234045 ok=1 ttff_s=11.3 movement=0 lat=-13.001871 lon=-38.527443 sats=4 hdop=2.1 speed=0.23 anchor_m=56 mode=idle
+# lora n=52 ok=1
+# FIFO overrun before seq 2138162
+# battery t_ms=21241288 mv=4197
+# battery t_ms=21301484 mv=4190
+# battery t_ms=21361680 mv=4199
+# battery t_ms=21421875 mv=4191
+# battery t_ms=21482071 mv=4192
+# battery t_ms=21542085 mv=4188
+# idle_fix t_ms=21546039 ok=1 ttff_s=11.3 movement=0 lat=-13.001867 lon=-38.527375 sats=4 hdop=2.1 speed=0.27 anchor_m=50 mode=idle
+# lora n=53 ok=1
+# FIFO overrun before seq 2169582
+# battery t_ms=21602224 mv=4192
+# battery t_ms=21662419 mv=4197
+# battery t_ms=21722615 mv=4190
+# battery t_ms=21782810 mv=4196
+# battery t_ms=21843005 mv=4192
+# idle_fix t_ms=21858038 ok=1 ttff_s=11.3 movement=0 lat=-13.001809 lon=-38.527538 sats=4 hdop=2.2 speed=0.32 anchor_m=68 mode=idle
+# lora n=54 ok=1
+# FIFO overrun before seq 2201000
+# battery t_ms=21903230 mv=4196
+# battery t_ms=21963425 mv=4192
+# battery t_ms=22023622 mv=4194
+# battery t_ms=22083817 mv=4197
+# battery t_ms=22144012 mv=4193
+# idle_fix t_ms=22170047 ok=1 ttff_s=11.3 movement=0 lat=-13.001756 lon=-38.527399 sats=4 hdop=2.3 speed=0.21 anchor_m=58 mode=idle
+# lora n=55 ok=1
+# FIFO overrun before seq 2232426
+# battery t_ms=22204247 mv=4190
+# battery t_ms=22264442 mv=4190
+# battery t_ms=22324637 mv=4195
+# battery t_ms=22384833 mv=4193
+# battery t_ms=22445028 mv=4189
+# idle_fix t_ms=22504059 ok=1 ttff_s=33.3 movement=0 lat=-13.002058 lon=-38.527291 sats=4 hdop=2.4 speed=1.44 anchor_m=35 mode=idle
+# lora n=56 ok=1
+# FIFO overrun before seq 2266058
+# battery t_ms=22505282 mv=4194
+# battery t_ms=22565477 mv=4193
+# battery t_ms=22625672 mv=4193
+# battery t_ms=22685869 mv=4189
+# battery t_ms=22746064 mv=4190
+# battery t_ms=22806106 mv=4185
+# idle_fix t_ms=22827038 ok=1 ttff_s=22.2 movement=0 lat=-13.002076 lon=-38.527287 sats=4 hdop=2.5 speed=0.31 anchor_m=34 mode=idle
+# lora n=57 ok=1
+# FIFO overrun before seq 2298583
+# battery t_ms=22866209 mv=4192
+# battery t_ms=22926406 mv=4185
+# battery t_ms=22986601 mv=4194
+# battery t_ms=23046796 mv=4191
+# battery t_ms=23106992 mv=4198
+# idle_fix t_ms=23151053 ok=1 ttff_s=23.3 movement=0 lat=-13.001920 lon=-38.527406 sats=4 hdop=2.7 speed=0.06 anchor_m=50 mode=idle
+# lora n=58 ok=1
+# FIFO overrun before seq 2331212
+# battery t_ms=23167194 mv=4188
+# battery t_ms=23227389 mv=4190
+# battery t_ms=23287584 mv=4192
+# battery t_ms=23347780 mv=4189
+# battery t_ms=23407975 mv=4191
+# battery t_ms=23467977 mv=4187
+# idle_fix t_ms=23495026 ok=1 ttff_s=43.3 movement=0 lat=-13.002075 lon=-38.527331 sats=4 hdop=2.9 speed=0.19 anchor_m=39 mode=idle
+# lora n=59 ok=1
+# FIFO overrun before seq 2365850
+# battery t_ms=23528178 mv=4190
+# battery t_ms=23588374 mv=4189
+# battery t_ms=23648570 mv=4191
+# battery t_ms=23708766 mv=4190
+# battery t_ms=23768961 mv=4196
+# battery t_ms=23828993 mv=4186
+# idle_fix t_ms=23856036 ok=0 ttff_s=60.0 movement=0
+# lora n=60 ok=1
+# FIFO overrun before seq 2402205
+# battery t_ms=23889188 mv=4191
+# battery t_ms=23949383 mv=4194
+# battery t_ms=24009579 mv=4205
+# battery t_ms=24069774 mv=4189
+# battery t_ms=24129969 mv=4189
+# battery t_ms=24189993 mv=4185
+# idle_fix t_ms=24207039 ok=1 ttff_s=50.3 movement=0 lat=-13.002141 lon=-38.527416 sats=5 hdop=1.7 speed=0.17 anchor_m=49 mode=idle
+# lora n=61 ok=1
+# FIFO overrun before seq 2437557
+# battery t_ms=24250137 mv=4190
+# battery t_ms=24310333 mv=4188
+# battery t_ms=24370528 mv=4191
+# battery t_ms=24430723 mv=4189
+# battery t_ms=24490918 mv=4189
+# idle_fix t_ms=24522016 ok=1 ttff_s=14.2 movement=0 lat=-13.002377 lon=-38.526998 sats=4 hdop=1.9 speed=0.63 anchor_m=34 mode=idle
+# lora n=62 ok=1
+# FIFO overrun before seq 2469278
+# battery t_ms=24550981 mv=4191
+# battery t_ms=24611176 mv=4189
+# battery t_ms=24671373 mv=4192
+# battery t_ms=24731568 mv=4188
+# battery t_ms=24791763 mv=4191
+# idle_fix t_ms=24840009 ok=1 ttff_s=17.3 movement=0 lat=-13.002189 lon=-38.527269 sats=4 hdop=2.0 speed=0.21 anchor_m=35 mode=idle
+# lora n=63 ok=1
+# FIFO overrun before seq 2501305
+# battery t_ms=24851962 mv=4193
+# battery t_ms=24912158 mv=4189
+# battery t_ms=24972353 mv=4188
+# battery t_ms=25032548 mv=4188
+# battery t_ms=25092745 mv=4189
+# battery t_ms=25152745 mv=4182
+# idle_fix t_ms=25158020 ok=1 ttff_s=17.3 movement=0 lat=-13.001858 lon=-38.527577 sats=4 hdop=2.1 speed=0.12 anchor_m=70 mode=idle
+# lora n=64 ok=1
+# FIFO overrun before seq 2533331
+# battery t_ms=25212896 mv=4189
+# battery t_ms=25273091 mv=4187
+# battery t_ms=25333288 mv=4188
+# battery t_ms=25393484 mv=4187
+# battery t_ms=25453679 mv=4186
+# idle_fix t_ms=25491011 ok=1 ttff_s=32.3 movement=0 lat=-13.001980 lon=-38.527371 sats=4 hdop=2.3 speed=0.04 anchor_m=45 mode=idle
+# lora n=65 ok=1
+# FIFO overrun before seq 2566865
+# battery t_ms=25513694 mv=4185
+# battery t_ms=25573890 mv=4188
+# battery t_ms=25634085 mv=4190
+# battery t_ms=25694283 mv=4192
+# battery t_ms=25754478 mv=4188
+# battery t_ms=25814492 mv=4182
+# idle_fix t_ms=25839052 ok=1 ttff_s=47.3 movement=0 lat=-13.002285 lon=-38.527309 sats=4 hdop=2.5 speed=0.06 anchor_m=43 mode=idle
+# lora n=66 ok=1
+# FIFO overrun before seq 2601919
+# battery t_ms=25874560 mv=4186
+# battery t_ms=25934755 mv=4187
+# battery t_ms=25994951 mv=4186
+# battery t_ms=26055147 mv=4190
+# battery t_ms=26115342 mv=4185
+# idle_fix t_ms=26154014 ok=1 ttff_s=14.2 movement=0 lat=-13.001975 lon=-38.527485 sats=4 hdop=2.7 speed=0.09 anchor_m=57 mode=idle
+# lora n=67 ok=1
+# FIFO overrun before seq 2633637
+# battery t_ms=26175389 mv=4186
+# battery t_ms=26235584 mv=4187
+# battery t_ms=26295780 mv=4187
+# battery t_ms=26355975 mv=4189
+# battery t_ms=26416170 mv=4188
+# idle_fix t_ms=26472032 ok=1 ttff_s=17.2 movement=0 lat=-13.002090 lon=-38.527711 sats=4 hdop=3.1 speed=0.75 anchor_m=80 mode=idle
+# lora n=68 ok=1
+# FIFO overrun before seq 2665665
+# battery t_ms=26476395 mv=4189
+# battery t_ms=26536590 mv=4187
+# battery t_ms=26596786 mv=4184
+# battery t_ms=26656981 mv=4186
+# battery t_ms=26717177 mv=4187
+# battery t_ms=26777196 mv=4174
+# idle_fix t_ms=26795013 ok=1 ttff_s=22.3 movement=0 lat=-13.002172 lon=-38.527345 sats=5 hdop=1.4 speed=0.74 anchor_m=42 mode=idle
+# lora n=69 ok=1
+# FIFO overrun before seq 2698194
+# battery t_ms=26837325 mv=4183
+# battery t_ms=26897520 mv=4183
+# battery t_ms=26957715 mv=4184
