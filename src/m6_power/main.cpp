@@ -1,7 +1,7 @@
 // Milestone 6: power management (spec: docs/superpowers/specs/2026-11-23-m6-power-battery-test-design.md).
 //
 // Built from m5_acf (LIS2DH 100 Hz -> StrokeDetector -> AcfTracker -> CSC cadence for the CS300).
-// - Paddling (rate for 10 s, or an idle fix outside the 50 m anchor circle): GNSS on,
+// - Paddling (rate for 10 s, or an idle fix outside the 200 m anchor circle): GNSS on,
 //   LoRa status packet every 15 s, fast advertising, green blink per stroke.
 // - Idle (no rate and no speed for 3 min): GNSS asleep, one fix every 5 min with back-off,
 //   an immediate fix on strong movement, one LoRa packet per idle fix, slow advertising,
@@ -125,10 +125,21 @@ void onDisconnect(uint16_t conn_hdl, uint8_t reason)
     Serial.printf("# BLE disconnected [%u], reason 0x%02X\n", conn_hdl, reason);
 }
 
+// A single notify is cut at the characteristic's 247 bytes: send longer text in pieces.
+void bleSend(uint16_t h, const char *p, size_t n)
+{
+    while (n > 0) {
+        size_t k = n < 240 ? n : 240;
+        if (bleuart.write(h, (const uint8_t *)p, k) == 0) return; // no free buffer: drop the rest
+        p += k;
+        n -= k;
+    }
+}
+
 void output(const char *text)
 {
     for (uint16_t h = 0; h < MAX_CONNECTIONS; h++) {
-        if (streaming[h]) bleuart.write(h, (const uint8_t *)text, strlen(text));
+        if (streaming[h]) bleSend(h, text, strlen(text));
     }
     if (Serial) Serial.print(text);
 }
@@ -311,6 +322,19 @@ void everySecond(uint32_t now)
     IdleFixResult r;
     if (ctrl.idleFixEnded(r)) {
         acc.idleFix(r);
+        char msg[192];
+        if (r.ok) {
+            snprintf(msg, sizeof msg,
+                     "# idle_fix t_ms=%lu ok=1 ttff_s=%.1f movement=%d lat=%.6f lon=%.6f sats=%u hdop=%.1f "
+                     "speed=%.2f anchor_m=%.0f mode=%s\n",
+                     (unsigned long)now, r.ttffMs / 1000.0f, r.movement ? 1 : 0, lastFix.lat, lastFix.lon,
+                     (unsigned)lastFix.sats, lastFix.hdop, lastFix.speed_ms, ctrl.anchorDistanceM(lastFix),
+                     ctrl.mode() == Mode::Paddling ? "paddling" : "idle");
+        } else {
+            snprintf(msg, sizeof msg, "# idle_fix t_ms=%lu ok=0 ttff_s=%.1f movement=%d\n", (unsigned long)now,
+                     r.ttffMs / 1000.0f, r.movement ? 1 : 0);
+        }
+        output(msg);
         sendLora(now);
     }
     if (m == Mode::Paddling && now - lastLoraMs >= LORA_EVERY_MS) sendLora(now);
@@ -378,7 +402,7 @@ void loop()
                      (unsigned long)paddleStrokesTotal, (unsigned long)paddleAnchorTotal,
                      (unsigned long)st.fixesOk, (unsigned long)st.fixesFailed, (unsigned long)plog.count(),
                      (unsigned long)plog.writeFailures(), logging ? 1 : 0);
-            bleuart.write(h, (const uint8_t *)hdr, strlen(hdr));
+            bleSend(h, hdr, strlen(hdr));
         } else if (!want) {
             streaming[h] = false;
         }
@@ -426,7 +450,7 @@ void loop()
     }
     if (len > 0) {
         for (uint16_t h = 0; h < MAX_CONNECTIONS; h++) {
-            if (streaming[h]) bleuart.write(h, (const uint8_t *)buf, len);
+            if (streaming[h]) bleSend(h, buf, len);
         }
     }
 

@@ -63,6 +63,7 @@ void ModeController::motion(uint32_t now, uint16_t stdMg)
 void ModeController::fix(uint32_t now, const Fix &f)
 {
     if (mode_ == Mode::Paddling) {
+        if (!good(f)) return;
         ring_[ringHead_] = {f.lat, f.lon, now};
         ringHead_ = (ringHead_ + 1) % 3;
         if (ringN_ < 3) ringN_++;
@@ -73,6 +74,7 @@ void ModeController::fix(uint32_t now, const Fix &f)
     endIdleFix(now, true, now - fixStart_);
     intervalMs_ = P.idleEveryMs;
     nextDue_ = now + P.idleEveryMs;
+    if (!good(f)) return;
 
     if (!anchorSet_) {
         samples_[sampleN_++] = {f.lat, f.lon, now};
@@ -87,6 +89,11 @@ void ModeController::fix(uint32_t now, const Fix &f)
         enterPaddling(Trigger::Anchor, now);
         fix(now, f);
     }
+}
+
+float ModeController::anchorDistanceM(const Fix &f) const
+{
+    return anchorSet_ ? distanceM(anchorLat_, anchorLon_, f.lat, f.lon) : -1.0f;
 }
 
 bool ModeController::idleFixEnded(IdleFixResult &r)

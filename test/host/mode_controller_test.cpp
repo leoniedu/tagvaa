@@ -83,17 +83,71 @@ static void moving_without_strokes_stays_paddling() {
     assert(s.c.mode() == Mode::Paddling);
 }
 
-static void anchor_trips_outside_50m() {
+// 200 m: by a window, good-looking fixes landed more than 50 m off (2026-12-05).
+static void anchor_trips_outside_200m() {
     Sim s;
     paddleThenRest(s, LAT0, LON0);
-    Fix near = fixAt(LAT0 + 0.00036, LON0, 0.0f); // ~40 m
+    Fix near = fixAt(LAT0 + 0.00171, LON0, 0.0f); // ~190 m
     s.run(301, false, &near);
     assert(s.c.mode() == Mode::Idle);
     assert(s.c.stats().fixesOk == 1);
-    Fix far = fixAt(LAT0 + 0.00054, LON0, 0.0f); // ~60 m
+    Fix far = fixAt(LAT0 + 0.00189, LON0, 0.0f); // ~210 m
     s.run(301, false, &far);
     assert(s.c.mode() == Mode::Paddling);
     assert(s.c.trigger() == Trigger::Anchor);
+}
+
+static void anchor_distance_for_the_log() {
+    Sim s;
+    Fix f = fixAt(LAT0 + 0.00171, LON0, 0.0f); // ~190 m north
+    assert(s.c.anchorDistanceM(f) < 0);      // no anchor yet
+    paddleThenRest(s, LAT0, LON0);
+    float d = s.c.anchorDistanceM(f);
+    assert(d > 188 && d < 192);
+}
+
+// Weak sky (4 satellites, HDOP 2.2 by a window, 2026-12-04): fixes wander more than 50 m.
+static Fix poorFixAt(double lat, double lon, float speed) {
+    Fix f = fixAt(lat, lon, speed);
+    f.sats = 4;
+    f.hdop = 2.2f;
+    return f;
+}
+
+static void poor_fix_does_not_trip_anchor() {
+    Sim s;
+    paddleThenRest(s, LAT0, LON0);
+    Fix far = poorFixAt(LAT0 + 0.00270, LON0, 0.0f); // ~300 m
+    s.run(301, false, &far);
+    assert(s.c.stats().fixesOk == 1); // still a fix for time and the log
+    assert(s.c.mode() == Mode::Idle);
+}
+
+static void poor_fixes_do_not_set_anchor() {
+    Sim s;
+    Fix poor = poorFixAt(LAT0, LON0, 0.0f);
+    while (s.c.stats().fixesOk < 3) s.step(false, &poor);
+    assert(!s.c.anchorSet());
+    Fix good = fixAt(LAT0, LON0, 0.0f);
+    while (s.c.stats().fixesOk < 6) s.step(false, &good);
+    assert(s.c.anchorSet());
+}
+
+static void poor_fix_speed_does_not_keep_paddling() {
+    Sim s;
+    s.run(21, true);
+    assert(s.c.mode() == Mode::Paddling);
+    Fix noisy = poorFixAt(LAT0, LON0, 1.0f);
+    s.run(181, false, &noisy);
+    assert(s.c.mode() == Mode::Idle);
+}
+
+static void poor_fixes_do_not_anchor_on_idle_entry() {
+    Sim s;
+    s.run(21, true);
+    Fix poor = poorFixAt(LAT0, LON0, 0.2f);
+    while (s.c.mode() == Mode::Paddling) s.step(false, &poor);
+    assert(!s.c.anchorSet());
 }
 
 static void idle_fix_every_5_min(uint32_t start) {
@@ -231,7 +285,12 @@ int main() {
     strokes_enter_paddling_after_10s(0);
     idle_after_3_quiet_minutes();
     moving_without_strokes_stays_paddling();
-    anchor_trips_outside_50m();
+    anchor_trips_outside_200m();
+    anchor_distance_for_the_log();
+    poor_fix_does_not_trip_anchor();
+    poor_fixes_do_not_set_anchor();
+    poor_fix_speed_does_not_keep_paddling();
+    poor_fixes_do_not_anchor_on_idle_entry();
     idle_fix_every_5_min(0);
     backoff_caps_at_60_min();
     movement_rate_limited();
