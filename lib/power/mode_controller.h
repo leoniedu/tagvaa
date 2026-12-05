@@ -4,9 +4,10 @@
 // fix lands outside the anchor circle. Left after 3 min with no rate and no fix >= 0.5 m/s.
 // Only good fixes (>= minSats, HDOP <= maxHdop) set or trip the anchor or count as moving:
 // under weak sky the position wanders more than the anchor radius (t_gnss, 2026-12-04).
-// Idle: GNSS asleep, one fix every 5 min (60 s timeout, back-off 5/10/20/40/60 min after
+// Idle: GNSS asleep, one fix every 15 min (60 s timeout, back-off 15/30/60 min after
 // failures), plus an immediate fix on strong movement: at least movementGapMs after the
-// last idle fix ended, or idleEveryMs after a failed one.
+// last idle fix ended, or idleEveryMs after a failed one. A poor fix is scheduled like a
+// failure: no good fix means not in open water (indoors, under a roof), so fix rarely.
 // All times are millis() values; comparisons are wrap-safe. Plain C++ (host-testable).
 #pragma once
 
@@ -22,7 +23,7 @@ struct ModeParams {
     float stillSpeed = 0.5f, anchorRadiusM = 200.0f;
     uint8_t minSats = 6;
     float maxHdop = 2.0f;
-    uint32_t idleEveryMs = 300000, maxIdleEveryMs = 3600000, fixTimeoutMs = 60000, movementGapMs = 60000;
+    uint32_t idleEveryMs = 900000, maxIdleEveryMs = 3600000, fixTimeoutMs = 60000, movementGapMs = 60000;
     uint16_t strongMotionMg = 100; // starting value; tuned from activity_max_mg
 };
 
@@ -61,6 +62,7 @@ class ModeController
     void enterIdle(uint32_t now);
     void startIdleFix(uint32_t now, bool movement);
     void endIdleFix(uint32_t now, bool ok, uint32_t ttffMs);
+    void backOff(uint32_t now);
     static bool reached(uint32_t now, uint32_t due) { return (int32_t)(now - due) >= 0; }
     bool good(const Fix &f) const { return f.sats >= P.minSats && f.hdop <= P.maxHdop; }
 

@@ -38,10 +38,7 @@ void ModeController::tick(uint32_t now, bool rateValid)
         }
         if (running_) {
             if (now - fixStart_ >= P.fixTimeoutMs) endIdleFix(now, false, P.fixTimeoutMs);
-            if (!running_) {
-                nextDue_ = now + intervalMs_;
-                intervalMs_ = intervalMs_ * 2 > P.maxIdleEveryMs ? P.maxIdleEveryMs : intervalMs_ * 2;
-            }
+            if (!running_) backOff(now);
         } else if (reached(now, nextDue_)) {
             startIdleFix(now, false);
         }
@@ -72,9 +69,13 @@ void ModeController::fix(uint32_t now, const Fix &f)
     }
     if (!running_) return;
     endIdleFix(now, true, now - fixStart_);
+    if (!good(f)) {
+        lastFixOk_ = false; // movement waits as after a failure
+        backOff(now);
+        return;
+    }
     intervalMs_ = P.idleEveryMs;
     nextDue_ = now + P.idleEveryMs;
-    if (!good(f)) return;
 
     if (!anchorSet_) {
         samples_[sampleN_++] = {f.lat, f.lon, now};
@@ -130,6 +131,12 @@ void ModeController::enterIdle(uint32_t now)
     }
     intervalMs_ = P.idleEveryMs;
     nextDue_ = now + P.idleEveryMs;
+}
+
+void ModeController::backOff(uint32_t now)
+{
+    nextDue_ = now + intervalMs_;
+    intervalMs_ = intervalMs_ * 2 > P.maxIdleEveryMs ? P.maxIdleEveryMs : intervalMs_ * 2;
 }
 
 void ModeController::startIdleFix(uint32_t now, bool movement)

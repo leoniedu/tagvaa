@@ -18,11 +18,18 @@ static Fix fixAt(double lat, double lon, float speed) {
     return f;
 }
 
+// Most tests were written for 5 min idle fixes; the default is now 15 min.
+static ModeParams fiveMin() {
+    ModeParams p;
+    p.idleEveryMs = 300000;
+    return p;
+}
+
 // Simulated clock, one step = 1 s: optional fix (when GNSS is awake), then tick.
 struct Sim {
     ModeController c;
     uint32_t t;
-    explicit Sim(uint32_t start = 0) : t(start) {}
+    explicit Sim(uint32_t start = 0, const ModeParams &p = fiveMin()) : c(p), t(start) {}
     void step(bool rate, const Fix *f = nullptr) {
         if (f && c.gnssWanted()) c.fix(t, *f);
         c.tick(t, rate);
@@ -148,6 +155,41 @@ static void poor_fixes_do_not_anchor_on_idle_entry() {
     Fix poor = poorFixAt(LAT0, LON0, 0.2f);
     while (s.c.mode() == Mode::Paddling) s.step(false, &poor);
     assert(!s.c.anchorSet());
+}
+
+// Under a roof a fix may come, but poor: schedule it like a failure (5, 10, 20 ... min).
+static void poor_fix_backs_off_like_a_failure() {
+    Sim s;
+    Fix poor = poorFixAt(LAT0, LON0, 0.0f);
+    std::vector<uint32_t> starts;
+    bool was = false;
+    while (starts.size() < 4) {
+        bool w = s.c.gnssWanted();
+        if (w && !was) starts.push_back(s.t);
+        was = w;
+        s.step(false, &poor); // the fix arrives 1 s after the GNSS wakes
+    }
+    assert(starts[1] - starts[0] == 301000);  // fix at +1 s, then 5 min
+    assert(starts[2] - starts[1] == 601000);  // 10 min
+    assert(starts[3] - starts[2] == 1201000); // 20 min
+    Fix good = fixAt(LAT0, LON0, 0.0f);
+    while (!s.c.gnssWanted()) s.step(false);
+    s.step(false, &good);
+    uint32_t fixAtMs = s.t - 1000;
+    while (!s.c.gnssWanted()) s.step(false);
+    assert(s.t - 1000 - fixAtMs == 300000); // a good fix resets to 5 min
+}
+
+static void default_idle_fix_every_15_min() {
+    Sim s(0, ModeParams());
+    Fix f = fixAt(LAT0, LON0, 0.0f);
+    s.step(false);     // boot: the first idle fix starts at 0
+    s.step(false, &f); // fix at +1 s
+    assert(!s.c.gnssWanted());
+    s.run(899, false); // up to +900 s
+    assert(!s.c.gnssWanted());
+    s.step(false); // +901 s = fix + 15 min
+    assert(s.c.gnssWanted());
 }
 
 static void idle_fix_every_5_min(uint32_t start) {
@@ -292,6 +334,8 @@ int main() {
     poor_fix_speed_does_not_keep_paddling();
     poor_fixes_do_not_anchor_on_idle_entry();
     idle_fix_every_5_min(0);
+    poor_fix_backs_off_like_a_failure();
+    default_idle_fix_every_15_min();
     backoff_caps_at_60_min();
     movement_rate_limited();
     movement_resets_backoff();
