@@ -3,13 +3,14 @@
 // Built from m5_acf (LIS2DH 100 Hz -> StrokeDetector -> AcfTracker -> CSC cadence for the CS300).
 // - Paddling (rate for 10 s, or an idle fix outside the 200 m anchor circle): GNSS on,
 //   LoRa status packet every 15 s, fast advertising, green blink per stroke.
-// - Idle (no rate and no speed for 3 min): GNSS asleep, one fix every 5 min with back-off,
+// - Idle (no rate and no speed for 3 min): GNSS asleep, one fix every 15 min with back-off,
 //   an immediate fix on strong movement, one LoRa packet per idle fix, slow advertising,
 //   green blink every 30 s.
 // - Log: one 32-byte record per 10 min (paddling) / 60 min (idle) window in raw flash
 //   0xD0000-0xED000. USB serial: "dump" (CSV), "clear" (new run), "dfu".
 // - Below 3.40 V: last record, logging stops. Below 3.30 V: system off (button wakes).
 #include <Adafruit_TinyUSB.h>
+#include <stdarg.h>
 #include <Arduino.h>
 #include <Wire.h>
 #include <acf_tracker.h>
@@ -43,6 +44,7 @@ constexpr uint32_t CSC_EVERY_MS = 1000;
 constexpr uint32_t BATTERY_EVERY_MS = 60000;
 constexpr uint32_t LORA_EVERY_MS = 15000;
 constexpr uint32_t LED_BLINK_MS = 30;
+constexpr uint32_t LOOP_STALL_MS = 30000;
 constexpr uint32_t IDLE_BLINK_MS = 30000;
 constexpr uint16_t LOG_STOP_MV = 3400, SYSTEM_OFF_MV = 3300;
 constexpr uint8_t LOW_READINGS = 3;
@@ -110,19 +112,47 @@ bool anyStreaming()
     return false;
 }
 
+// Serial.print loops while the host holds the port open without reading (2026-12-05 hang):
+// periodic lines are dropped instead when the 256-byte USB buffer has no room.
+void usbPrint(const char *text)
+{
+    size_t n = strlen(text);
+    if (Serial && (size_t)Serial.availableForWrite() >= n) Serial.write(text, n);
+}
+
+void usbPrintf(const char *fmt, ...)
+{
+    char line[192];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    usbPrint(line);
+}
+
+// Loop guard: if loop() stops running for LOOP_STALL_MS (blocked I/O), restart. A software
+// timer, not the hardware watchdog, which survives a soft reset into the UF2 bootloader.
+volatile uint32_t loopAliveMs = 0;
+SoftwareTimer loopGuard;
+
+void loopGuardCheck(TimerHandle_t)
+{
+    if (millis() - loopAliveMs > LOOP_STALL_MS) NVIC_SystemReset();
+}
+
 void onConnect(uint16_t conn_hdl)
 {
     BLEConnection *conn = Bluefruit.Connection(conn_hdl);
     char peer[32] = {0};
     conn->getPeerName(peer, sizeof peer);
-    Serial.printf("# BLE connected [%u] %s, interval %u x 1.25 ms\n", conn_hdl, peer, conn->getConnectionInterval());
+    usbPrintf("# BLE connected [%u] %s, interval %u x 1.25 ms\n", conn_hdl, peer, conn->getConnectionInterval());
     if (connectionCount() < MAX_CONNECTIONS) Bluefruit.Advertising.start(0);
 }
 
 void onDisconnect(uint16_t conn_hdl, uint8_t reason)
 {
     if (conn_hdl < MAX_CONNECTIONS) streaming[conn_hdl] = false;
-    Serial.printf("# BLE disconnected [%u], reason 0x%02X\n", conn_hdl, reason);
+    usbPrintf("# BLE disconnected [%u], reason 0x%02X\n", conn_hdl, reason);
 }
 
 // A single notify is cut at the characteristic's 247 bytes: send longer text in pieces.
@@ -141,7 +171,7 @@ void output(const char *text)
     for (uint16_t h = 0; h < MAX_CONNECTIONS; h++) {
         if (streaming[h]) bleSend(h, text, strlen(text));
     }
-    if (Serial) Serial.print(text);
+    usbPrint(text);
 }
 
 void notifyCsc()
@@ -228,8 +258,8 @@ uint32_t utcNow(uint32_t now)
 void appendRecord(const Record &r)
 {
     if (logging && !plog.append((const uint8_t *)&r)) {
-        Serial.printf("# log append failed: records=%lu write_failures=%lu\n", (unsigned long)plog.count(),
-                      (unsigned long)plog.writeFailures());
+        usbPrintf("# log append failed: records=%lu write_failures=%lu\n", (unsigned long)plog.count(),
+                  (unsigned long)plog.writeFailures());
     }
 }
 
@@ -242,7 +272,7 @@ void sendLora(uint32_t now)
     lastLoraMs = now;
     loraSent++;
     acc.addLoraPacket();
-    if (Serial) Serial.printf("# lora n=%lu ok=%d\n", (unsigned long)loraSent, ok);
+    usbPrintf("# lora n=%lu ok=%d\n", (unsigned long)loraSent, ok);
 }
 
 void onCommand(const char *line)
@@ -256,8 +286,9 @@ void onCommand(const char *line)
             Record r;
             memcpy(&r, raw, sizeof r);
             formatCsv(r, plog.isTorn(i), csv, sizeof csv);
-            Serial.print(csv);
+            Serial.print(csv); // blocking: the host asked for it (the guard ends a stalled dump)
             if (i % 16 == 15) Serial.flush();
+            loopAliveMs = millis();
         }
         Serial.printf("# dump end, %lu records\n", (unsigned long)plog.count());
     } else if (strcmp(line, "clear") == 0) {
@@ -295,7 +326,7 @@ void checkBattery(uint32_t now)
         logging = false;
     }
     if (offCount >= LOW_READINGS) {
-        Serial.println("# battery empty: system off (press the button to wake)");
+        usbPrint("# battery empty: system off (press the button to wake)\n");
         Serial.flush();
         gnssSleep();
         digitalWrite(LED_GREEN, !LED_STATE_ON);
@@ -380,11 +411,16 @@ void setup()
     setSerialCommandHandler(onCommand);
     Serial.printf("# advertising as \"%s\"\n# name %s addr %s\n# log %lu records\n", tagName, tagName, tagAddr,
                   (unsigned long)plog.count());
+
+    loopAliveMs = millis();
+    loopGuard.begin(5000, loopGuardCheck);
+    loopGuard.start();
 }
 
 void loop()
 {
     uint32_t now = millis();
+    loopAliveMs = now;
 
     for (uint16_t h = 0; h < MAX_CONNECTIONS; h++) {
         bool want = Bluefruit.connected(h) && bleuart.notifyEnabled(h);
