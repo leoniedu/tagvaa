@@ -16,8 +16,8 @@ wrong along the way. Hardware notes and the rail test are in
 | 5 | `m5_stroke` | On-device stroke detector → CSC cadence, GNSS off | replay-tested; bench ✅; **CS300 shows cadence** ✅ 2026-11-19; smoothing added; water pending |
 | 5b | `m5_acf` | Same, but the rate comes from a running-autocorrelation tracker; blanks outside 24–110/min (was 30) | flashed 2026-11-19; bench: firmware == Mac replay; real session pending |
 | 6 | `m6_power` | Power management: paddling/idle modes, GNSS managed, flash log, 16-byte LoRa packet every 15 s while paddling; keeps `m5_acf` cadence | ✅ on device 2026-12-04/05 ([below](#6--power-management-m6_poweruf2)); battery runs pending |
-| 7 | — | Pilot uplink: packet v2 (sequence, encryption), channel hopping (ANATEL, [below](#anatel-the-lora-uplink-must-hop)), `m7_base` receiver on a second Tag, range check | not started |
-| — | `service/` | Na Esteira club service on a Raspberry Pi: fleet map, outing history ([below](#possible-future-a-private-club-tracking-service), [deck](proposta-ycb/README.md)) | not started |
+| 7 | — | Pilot uplink: packet v2 (sequence, encryption), channel hopping (ANATEL, [below](#anatel-the-lora-uplink-must-hop)), `m7_base` receiver on a second Tag, range check | ⏸ paused 2026-12-05 until the Tag is homologated ([below](#paused-2026-12-05-no-homologated-tag)) |
+| — | `service/` | Na Esteira club service on a Raspberry Pi: fleet map, outing history ([below](#possible-future-a-private-club-tracking-service), [deck](proposta-ycb/README.md)) | ⏸ paused 2026-12-05, as M7 |
 | — | `docs/junction_box.md` | Sidequest: solar + battery junction box | paper design |
 | — | — | Idea: stroke rate as a Meshtastic module ([below](#possible-future-a-meshtastic-module)) | dropped 2026-11-23: own LoRa firmware instead |
 | T | `t_rail` | Test: what is on the switched 3.3 V rail | ✅ run 2026-11-17: GNSS on the rail, accelerometer not |
@@ -252,6 +252,26 @@ PSD ≈ 6 dBm per 3 kHz. The receiver must follow the hops (a GPS-timed hop
 plan, or a multi-channel gateway). Confirm with Anatel or a certification
 lab before the pilot. The deck's `regras` slide (915–928 MHz, homologação
 por Declaração de Conformidade) still holds for the band.
+
+### Paused 2026-12-05: no homologated tag
+
+The own-use route ([Anatel, importação para uso próprio](https://www.gov.br/anatel/pt-br/regulado/certificacao-de-produtos/importacao-para-uso-proprio))
+covers one imported unit, forbids changes that affect how it operates (our
+firmware arguably is one) and rules out a commercial service. So the club
+kit needs homologated tags, and the WisMesh Tag (RAK4630/4631) is not in
+Anatel's list (open data, 5 Dec 2026). Alternatives checked and set aside:
+
+- Abeeway Smart Badge U310 (nº 23116-23-16387, sold by Aldak, ex-Kofre):
+  LoRaWAN, GPS, accelerometer, but IP65 and ID-card shaped.
+- 4G trackers (TopFlyTech SolarX 110, Queclink GL320MG, Meitrack P88L):
+  homologated and Traccar-compatible, but ~R$ 900 per boat plus a SIM;
+  cheap Mercado Livre trackers often carry suspended homologations.
+- Phones with Traccar Client: legal and nearly free, but charged per outing.
+- Homologated gateways exist (RAK7268V2, RAK7289V2, RAK2287), so only the
+  tag is missing.
+
+M7 and `service/` wait until the Tag (or another tag we can program) is
+homologated. The cadence work (`lib/stroke`, `m5_acf`, `m6_power`) goes on.
 
 ## Possible future: a Meshtastic module
 
