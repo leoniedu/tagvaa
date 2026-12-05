@@ -15,8 +15,8 @@ wrong along the way. Hardware notes and the rail test are in
 | 4 | `m4_logger` | 100 Hz accel over BLE UART (FIFO) + battery lines + R script | ✅ 2026-11-17: Mac and iPhone (Bluefruit Connect), 0 lost, ~100.6 Hz; boat session pending |
 | 5 | `m5_stroke` | On-device stroke detector → CSC cadence, GNSS off | replay-tested; bench ✅; **CS300 shows cadence** ✅ 2026-11-19; smoothing added; water pending |
 | 5b | `m5_acf` | Same, but the rate comes from a running-autocorrelation tracker; blanks outside 24–110/min (was 30) | flashed 2026-11-19; bench: firmware == Mac replay; real session pending |
-| 6 | `m6_power` | Power management: paddling/idle modes, GNSS managed, flash log, 16-byte LoRa packet every 15 s while paddling; keeps `m5_acf` cadence | code-complete, host-tested; GNSS sleeps by rail off (`t_gnss`); first flash and battery runs pending |
-| 7 | — | Pilot uplink: packet v2 (sequence, encryption), `m7_base` receiver on a second Tag, range check | not started |
+| 6 | `m6_power` | Power management: paddling/idle modes, GNSS managed, flash log, 16-byte LoRa packet every 15 s while paddling; keeps `m5_acf` cadence | ✅ on device 2026-12-04/05 ([below](#6--power-management-m6_poweruf2)); battery runs pending |
+| 7 | — | Pilot uplink: packet v2 (sequence, encryption), channel hopping (ANATEL, [below](#anatel-the-lora-uplink-must-hop)), `m7_base` receiver on a second Tag, range check | not started |
 | — | `service/` | Na Esteira club service on a Raspberry Pi: fleet map, outing history ([below](#possible-future-a-private-club-tracking-service), [deck](proposta-ycb/README.md)) | not started |
 | — | `docs/junction_box.md` | Sidequest: solar + battery junction box | paper design |
 | — | — | Idea: stroke rate as a Meshtastic module ([below](#possible-future-a-meshtastic-module)) | dropped 2026-11-23: own LoRa firmware instead |
@@ -138,6 +138,48 @@ meaningful as a cadence.
   second (what the tracker believes), `# acf n=… t_ms=…` per stroke sent to the head
   unit, `# stroke …` for the old peak logic (logged only), `# battery …`.
 
+### 6 — Power management (`m6_power.uf2`)
+
+- Built from `m5_acf`. Two modes, chosen on the Tag: **paddling** (GNSS on,
+  LoRa status packet every 15 s, CSC cadence as in `m5_acf`) and **idle**
+  (GNSS off between fixes, one LoRa packet per idle fix, slow advertising).
+  A 32-byte record per 10 min (paddling) or 60 min (idle) window in raw
+  flash; USB `dump` / `clear`. Logic in `lib/power` (host-tested).
+- GNSS sleep: `$PCAS12` standby is ignored by this AT6558R, so idle fixes
+  cut the rail (`t_gnss`, [hardware.md](hardware.md#gnss-standby-test-t_gnssuf2)).
+- **First flash (2026-12-04), by a window:** boot fix in 13 s, `dump` OK; a
+  1 Hz shake entered paddling by strokes (60.6/min) and the COOSPO CS300
+  showed cadence; LoRa every 15 s (`ok=1`); back to idle after the shake;
+  the BLE status line arrives; reflashing over the `dfu` command works.
+- **False paddling by a window.** Lying still, idle fixes tripped the 50 m
+  anchor circle: 22 % of an overnight run in paddling (GNSS on, a packet
+  every 15 s), 35 % after a first fix that only gated on satellites. The
+  anchor was also taken from 3 consecutive 1 Hz fixes, whose errors are
+  the same. Logged per fix (`# idle_fix`): window fixes have 4–6
+  satellites and land up to **81 m** from the anchor. Fix: only fixes with
+  ≥ 6 satellites and HDOP ≤ 2 set or trip the anchor or count as moving,
+  and the radius is **200 m**. 7.5 h by the window: no false paddling.
+  Captures: `experiments/m6_*_2026-12-0[45].txt`.
+- **Battery while still (estimate, no meter):** base ~0.1–0.3 mA (CPU
+  asleep between 250 ms FIFO reads, slow advertising, LIS2DH at 100 Hz);
+  idle GNSS fixes dominated at ~2 mA (~25 mA for ~25 s every 5 min); LoRa
+  ~0.07 mA. Now one fix every 15 min, and a poor fix backs off like a
+  failure (15, 30, 60 min): no good fix means not in open water. Expected
+  ~0.4 mA under a roof, ~0.9 mA on a mooring with good sky. Run 1 measures it.
+- **Bugs found on the device:**
+  - BLE: a single notify is cut at the characteristic's 247 bytes, which
+    truncated the status header and the idle raw samples (25 per 250 ms
+    read). Text now goes out in pieces of ≤ 240 bytes; 0 gaps in 12 s.
+  - USB: `Serial.write` loops while a host holds the port open without
+    reading, which froze the Tag (no BLE, `dfu` ignored; recovered by a
+    double reset). Periodic lines are now dropped when the buffer is full,
+    and a software timer restarts the Tag if `loop()` stalls for 30 s.
+    Holding the port unread for 60 s no longer stops it.
+  - Open: an accelerometer FIFO overrun when an idle fix ends (rail off +
+    LoRa send); harmless in idle. GNSS speed reads up to 1.65 m/s while
+    still, even with 6 satellites, so the 0.5 m/s "still moving" rule can
+    keep paddling going after a session.
+
 ### 1 — Hello world (`m1_hello.uf2`)
 
 Expect `tagvaa: hello from the WisMesh Tag`, then `tick N  uptime … ms`
@@ -181,6 +223,35 @@ then on the CS300 add a cadence sensor: it should find "tagvaa" and show
 ### 4 — 100 Hz logger (`m4_logger.uf2`)
 
 See [analysis.md](analysis.md#100-hz-logger-m4_loggeruf2).
+
+## ANATEL: the LoRa uplink must hop
+
+Checked 2026-12-05 against the current text of Ato nº 14448/2017 (Anatel
+site, updated 14 Oct 2025):
+
+- 902–907,5 MHz and 915–928 MHz are both allowed for restricted-radiation
+  equipment, with the same rules; 907,5–915 MHz is not.
+- Item 10.3 (digital modulation): 6 dB bandwidth ≥ 500 kHz (10.3.1), peak
+  output ≤ 1 W, PSD ≤ 8 dBm in 3 kHz. The exemption from 10.3.1 for
+  equipment measured by average power (10.3.4.4) was **revoked by Ato
+  14158 of 1 Oct 2025**. A 125 kHz LoRa signal on one fixed channel, as
+  `m6_power` sends today (905.0 MHz, 22 dBm), no longer fits 10.3.
+- Item 10.2.5 (frequency hopping, these bands): ≤ 1 W with ≥ 35 channels
+  (0.25 W with fewer); under 250 kHz, ≥ 35 frequencies and ≤ 0,4 s per
+  frequency in 14 s.
+- Item 10.4 (hybrid, hopping plus digital modulation): hopping with ≤ 0,4 s
+  per frequency in (number of frequencies × 0,4 s), and the power and PSD
+  limits of 10.3.2–10.3.4, without the 500 kHz minimum. This is how
+  LoRaWAN-style channel hopping fits.
+- Otherwise the general limit applies (4.1.4): 50 mV/m at 3 m, about
+  0.75 mW EIRP.
+
+Our reading, not legal advice: M7 must hop channels per packet (hybrid,
+e.g. 8 or more 125 kHz channels) or meet 10.2.5; 22 dBm is within 1 W and
+PSD ≈ 6 dBm per 3 kHz. The receiver must follow the hops (a GPS-timed hop
+plan, or a multi-channel gateway). Confirm with Anatel or a certification
+lab before the pilot. The deck's `regras` slide (915–928 MHz, homologação
+por Declaração de Conformidade) still holds for the band.
 
 ## Possible future: a Meshtastic module
 
