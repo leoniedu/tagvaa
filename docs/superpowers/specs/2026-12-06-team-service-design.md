@@ -1,6 +1,6 @@
 # tagvaa team service — design (project 1, step 2)
 
-Status: draft, 2026-12-06. Builds the "Service (Cloudflare)" part of
+Status: approved, 2026-12-06. Builds the "Service (Cloudflare)" part of
 [team sessions](2026-12-06-team-sessions-design.md) (step 2 of its order of
 work), which stays the authority. Tag side: [Tag protocol](../../tag_protocol.md).
 

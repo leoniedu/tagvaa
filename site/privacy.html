@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tagvaa: política de privacidade</title>
+<style>
+  body { font: 16px/1.5 -apple-system, system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1, h2 { line-height: 1.2; }
+</style>
+</head>
+<body>
+<h1>tagvaa: política de privacidade</h1>
+<p><a href="./">tagvaa</a></p>
+
+<p>O tagvaa grava as saídas de um barco (o trajeto e o ritmo de remada) num Tag preso ao barco. O app tagvaa, no iPhone dos membros da equipe, leva essas saídas para o serviço da equipe, onde os outros membros as encontram. Esta página diz quais dados o serviço guarda e quem pode lê-los.</p>
+
+<h2>Só a equipe lê as saídas</h2>
+<p>O Tag cifra cada saída com a chave da equipe antes de gravá-la. As chaves ficam nos aparelhos dos membros da equipe e nunca são enviadas ao serviço. O serviço guarda só dados cifrados: nem ele nem o autor, que o mantém, conseguem ler os trajetos, os nomes, os resumos das saídas ou os barcos.</p>
+
+<h2>O que o serviço guarda</h2>
+<ul>
+  <li>A sua identificação da Apple: um código que a Apple dá ao app para a sua conta. Não é o seu e-mail.</li>
+  <li>Qual versão desta política você aceitou, e quando.</li>
+  <li>As equipes de que você participa ou pediu para entrar, e o seu papel em cada uma (administrador ou membro).</li>
+  <li>Os códigos dos Tags que a equipe registrou, e quando um aparelho da equipe viu cada Tag pela última vez.</li>
+  <li>De cada saída: quando foi enviada, por quem, de qual Tag e o tamanho; e a saída em si, cifrada.</li>
+  <li>Cifrados com a chave da equipe: o nome da equipe, os nomes dos membros, os resumos das saídas, os barcos e o histórico de chaves.</li>
+</ul>
+<p>O serviço roda na Cloudflare.</p>
+
+<h2>O que o serviço nunca guarda</h2>
+<ul>
+  <li>O seu e-mail ou o seu nome em texto legível. A Apple os entrega só ao app, no primeiro login, e eles ficam no seu aparelho.</li>
+  <li>As chaves da equipe.</li>
+  <li>Qualquer trajeto, nome ou barco em texto legível.</li>
+</ul>
+
+<h2>Quem decide gravar</h2>
+<p>O Tag grava todas as saídas do barco em que está, com toda a tripulação. Quem decide se o barco leva um Tag é o dono do barco, e cabe a ele avisar quem rema nele.</p>
+
+<h2>Por quanto tempo</h2>
+<p>As saídas ficam guardadas até um administrador da equipe apagá-las ou apagar a equipe.</p>
+
+<h2>Como apagar</h2>
+<ul>
+  <li>Você pode apagar a sua conta no app. Saem a sua identificação, os seus acessos e a sua participação em todas as equipes. As saídas que você enviou continuam com a equipe, porque são do barco.</li>
+  <li>Se você era o único membro de uma equipe, a equipe é apagada com tudo o que tinha.</li>
+  <li>Se você é o último administrador de uma equipe que tem outros membros, primeiro torne outro membro administrador ou apague a equipe.</li>
+  <li>Um administrador pode apagar uma saída, ou a equipe inteira com todas as saídas.</li>
+  <li>Você pode sair de uma equipe a qualquer momento, e um administrador pode tirar um membro. Quem sai perde o acesso na hora.</li>
+</ul>
+
+<h2>Um limite</h2>
+<p>O autor publica o app. Uma atualização maliciosa do app poderia vazar as chaves da equipe. Por isso o código do app, do Tag e do serviço é aberto, para que qualquer pessoa possa conferir: <a href="https://github.com/leoniedu/tagvaa">github.com/leoniedu/tagvaa</a>.</p>
+
+<p>Para qualquer dúvida ou pedido, escreva para [contato].</p>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
 import { download, listOutings, putSummary, removeOuting, upload } from "./outings.js"
+import { aasa, invitePage } from "./pages.js"
 import { getRecord, putRecord } from "./records.js"
 import { listTags, putRekey, registerTag, releaseTag, seen } from "./tags.js"
 import {
@@ -27,7 +28,8 @@ const GROUPS = {
 }
 
 // "/v1/teams/:team" → /^\/v1\/teams\/(?<team>[A-Za-z0-9_-]{22})$/
-const path = p => new RegExp(`^${p.replace(/\//g, "\\/").replace(/:(\w+)/g, (_, g) => `(?<${g}>${GROUPS[g]})`)}$`)
+const path = p =>
+  new RegExp(`^${p.replace(/[./]/g, "\\$&").replace(/:(\w+)/g, (_, g) => `(?<${g}>${GROUPS[g]})`)}$`)
 const route = (method, p, handler, auth = true) => ({ method, path: path(p), handler, auth })
 
 export const ROUTES = [
@@ -57,6 +59,8 @@ export const ROUTES = [
   route("GET", "/v1/teams/:team/outings/:outing", download),
   route("DELETE", "/v1/teams/:team/outings/:outing", removeOuting),
   route("PUT", "/v1/teams/:team/outings/:outing/summary", putSummary),
+  route("GET", "/j/:code", invitePage, false),
+  route("GET", "/.well-known/apple-app-site-association", aasa, false),
 ]
 
 export async function handle(request, env, deps) {

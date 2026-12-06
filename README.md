@@ -91,6 +91,7 @@ Details and edge cases: [docs/flashing.md](docs/flashing.md).
 - [docs/analysis.md](docs/analysis.md): the 100 Hz logger, recording a session, R analysis, water session results
 - [docs/tag_protocol.md](docs/tag_protocol.md): team sessions: track format, keys, the Bluetooth sync protocol
 - [docs/devlog.md](docs/devlog.md): milestone notes, bug post-mortems, tuning and bench results
+- [service/](service/README.md): team sessions: the Cloudflare Worker for sign-in, teams, Tags and encrypted outings (not deployed yet)
 - [docs/junction_box.md](docs/junction_box.md): sidequest, solar + battery box (paper design)
 
 ## License
