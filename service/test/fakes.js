@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite"
 import { readdirSync, readFileSync } from "fs"
+import { randomToken, toB64url } from "../src/http.js"
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url)
 const WRITES = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i
@@ -30,6 +31,52 @@ export function fakeD1() {
     prepare: sql => statement(sql),
     batch: statements => db.transaction(() => statements.map(s => exec(s.sql, s.values)))(),
   }
+}
+
+const RSA = { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }
+const b64url = bytes => toB64url(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))
+const jsonPart = value => b64url(new TextEncoder().encode(JSON.stringify(value)))
+
+// Apple's key server and tokens signed with its keys. rotate() adds a key under a new kid and signs with it.
+export function makeApple(bundleId, now = () => 1_765_000_000_000) {
+  const keys = []
+  const newKey = () => {
+    const key = { kid: randomToken(8), pair: crypto.subtle.generateKey(RSA, true, ["sign", "verify"]) }
+    keys.push(key)
+    return key
+  }
+  let current = newKey()
+  const apple = {
+    calls: 0,
+    async fetch(url) {
+      if (String(url) !== "https://appleid.apple.com/auth/keys") throw new Error(`unexpected fetch ${url}`)
+      apple.calls++
+      const jwks = []
+      for (const k of keys) {
+        const jwk = await crypto.subtle.exportKey("jwk", (await k.pair).publicKey)
+        jwks.push({ kty: "RSA", kid: k.kid, use: "sig", alg: "RS256", n: jwk.n, e: jwk.e })
+      }
+      return new Response(JSON.stringify({ keys: jwks }), { headers: { "content-type": "application/json" } })
+    },
+    rotate() {
+      current = newKey()
+    },
+    async token(claims = {}, { kid = current.kid, key, alg = "RS256" } = {}) {
+      const payload = {
+        iss: "https://appleid.apple.com",
+        aud: bundleId,
+        sub: "apple-sub-1",
+        iat: Math.floor(now() / 1000),
+        exp: Math.floor(now() / 1000) + 600,
+        ...claims,
+      }
+      const signed = `${jsonPart({ alg, kid })}.${jsonPart(payload)}`
+      const signer = key || (await current.pair).privateKey
+      const sig = await crypto.subtle.sign(RSA.name, signer, new TextEncoder().encode(signed))
+      return `${signed}.${b64url(sig)}`
+    },
+  }
+  return apple
 }
 
 // R2 as a Map. failPuts = true makes put throw, as a failed write would.
