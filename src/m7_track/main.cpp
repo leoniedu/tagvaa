@@ -157,7 +157,8 @@ class BleSyncLink : public SyncLink
     size_t maxPayload() const override
     {
         BLEConnection *c = Bluefruit.Connection(conn_);
-        return c ? c->getMtu() - 3 : 20;
+        size_t n = c ? c->getMtu() - 3 : 20;
+        return n < 244 ? n : 244; // the characteristics' max length
     }
 
   private:

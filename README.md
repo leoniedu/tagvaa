@@ -47,6 +47,7 @@ who already own a Bluetooth head unit.
 
 | File | Use it for |
 |---|---|
+| `m7_track.uf2` | **In development: team sessions.** Same stroke rate on the head unit, plus each outing recorded in flash, sealed with the team key, for a team phone to sync ([protocol](docs/tag_protocol.md); `scripts/tag_sync.py` on a Mac for now). Not yet tested on the Tag. |
 | `m5_acf.uf2` | **Stroke rate on the head unit.** Autocorrelation tracker; steadiest. Being tested on the water. |
 | `m5_stroke.uf2` | Same job with the older peak-counting detector (fallback). |
 | `m4_logger.uf2` | Recording the raw 100 Hz accelerometer stream to a phone or Mac. |
@@ -88,6 +89,7 @@ Details and edge cases: [docs/flashing.md](docs/flashing.md).
 - [docs/flashing.md](docs/flashing.md): toolchain, bootloader, backups, stock firmware, reverting to Meshtastic
 - [docs/hardware.md](docs/hardware.md): verified hardware facts, pin map, 3.3 V rail test
 - [docs/analysis.md](docs/analysis.md): the 100 Hz logger, recording a session, R analysis, water session results
+- [docs/tag_protocol.md](docs/tag_protocol.md): team sessions: track format, keys, the Bluetooth sync protocol
 - [docs/devlog.md](docs/devlog.md): milestone notes, bug post-mortems, tuning and bench results
 - [docs/junction_box.md](docs/junction_box.md): sidequest, solar + battery box (paper design)
 

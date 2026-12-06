@@ -16,7 +16,8 @@ wrong along the way. Hardware notes and the rail test are in
 | 5 | `m5_stroke` | On-device stroke detector → CSC cadence, GNSS off | replay-tested; bench ✅; **CS300 shows cadence** ✅ 2026-11-19; smoothing added; water pending |
 | 5b | `m5_acf` | Same, but the rate comes from a running-autocorrelation tracker; blanks outside 24–110/min (was 30) | flashed 2026-11-19; bench: firmware == Mac replay; real session pending |
 | 6 | `m6_power` | Power management: paddling/idle modes, GNSS managed, flash log, 16-byte LoRa packet every 15 s while paddling; keeps `m5_acf` cadence | ✅ on device 2026-12-04/05 ([below](#6--power-management-m6_poweruf2)); battery runs pending |
-| 7 | — | Pilot uplink: packet v2 (sequence, encryption), channel hopping (ANATEL, [below](#anatel-the-lora-uplink-must-hop)), `m7_base` receiver on a second Tag, range check | ⏸ paused 2026-12-05 until the Tag is homologated ([below](#paused-2026-12-05-no-homologated-tag)) |
+| 7 | `m7_track` | Team sessions: a claimed Tag records each outing by itself (1 Hz track + strokes), sealed with the team key in flash; a team phone syncs it over Bluetooth ([below](#7--team-sessions-track-m7_trackuf2), [protocol](tag_protocol.md)); keeps the `m6_power` cadence and modes, LoRa off | built and host-tested 2026-12-06; bench and water pending |
+| — | — | Pilot uplink: packet v2 (sequence, encryption), channel hopping (ANATEL, [below](#anatel-the-lora-uplink-must-hop)), `m7_base` receiver on a second Tag, range check | ⏸ paused 2026-12-05 until the Tag is homologated ([below](#paused-2026-12-05-no-homologated-tag)) |
 | — | `service/` | Na Esteira club service on a Raspberry Pi: fleet map, outing history ([below](#possible-future-a-private-club-tracking-service), [deck](proposta-ycb/README.md)) | ⏸ paused 2026-12-05, as M7 |
 | — | `docs/junction_box.md` | Sidequest: solar + battery junction box | paper design |
 | — | — | Idea: stroke rate as a Meshtastic module ([below](#possible-future-a-meshtastic-module)) | dropped 2026-11-23: own LoRa firmware instead |
@@ -179,6 +180,39 @@ meaningful as a cadence.
     LoRa send); harmless in idle. GNSS speed reads up to 1.65 m/s while
     still, even with 6 satellites, so the 0.5 m/s "still moving" rule can
     keep paddling going after a session.
+
+### 7 — Team sessions track (`m7_track.uf2`)
+
+- Built from `m6_power` for the [team sessions design](superpowers/specs/2026-12-06-team-sessions-design.md):
+  the Tag records alone and any team iPhone syncs it later. Protocol, flash
+  layout and keys: [tag_protocol.md](tag_protocol.md). Logic in `lib/track`
+  and `lib/tagcrypto` (Monocypher 4.0.2: ChaCha20-Poly1305, HKDF-SHA512,
+  X25519), host-tested; the firmware glue is `src/m7_track`.
+- **Outings.** Paddling mode on a claimed Tag, on battery, at or above
+  3.40 V. One record a second (position, speed, course, fix quality, rate,
+  the time of each stroke), ~7–9 bytes as deltas, so a 512-byte block holds
+  about a minute; 1000 blocks (~16 h of paddling) in a flash ring that
+  overwrites confirmed outings first. Ends after 3 quiet minutes, on USB
+  power, low battery, or a key change. A car or trailer trip (≥ 420 m a
+  minute without strokes) keeps one point every 30 s.
+- **Paddling now ends by displacement**: moving means ≥ 30 m over 60 s,
+  not GPS speed, which read up to 1.65 m/s while still (M6).
+- **Safety on the water:** the 5 s button press enters the bootloader only
+  with USB connected; positions never go out on the Nordic UART stream.
+- **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 44.8 KB,
+  image ends at 0x5B898, below the key store at 0x6C000; the build now
+  fails if it reaches it); 13 host tests pass; `scripts/tag_sync.py` passes
+  the CryptoKit vectors and runs claim → pull → confirm → re-key → release
+  against the firmware's sync engine in `test/host/tag_sim.cpp`, at MTU 247
+  and 185.
+- **Changed on the way:** iPhones often use ATT MTU 185, so Data frames
+  are now `[chunk][offset][bytes]` as large as the link allows, and LIST
+  pages shrink to fit (the plan had fixed 241-byte frames).
+- **Bench pending (needs the Tag):** flash; nRF Connect shows the sync
+  service in the advertising packet; CS300 cadence as in M6; button with
+  and without USB; an unclaimed Tag records nothing; then the
+  `tag_sync.py` round: claim, a 5-minute 1 Hz shake by a window, list,
+  pull (~300 rows, rate ~60, one stroke a row), confirm, re-key, release.
 
 ### 1 — Hello world (`m1_hello.uf2`)
 
