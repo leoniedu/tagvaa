@@ -46,8 +46,9 @@ for the author's own crew, on iPhone, through TestFlight.
 
 ## Anti-goals
 
-- An outing lost: deleted from a Tag before the service confirmed it, or not
-  recorded because nobody pressed anything.
+- An outing lost: deleted from a Tag before the service confirmed it (except
+  when the store fills up, below), or not recorded because nobody pressed
+  anything.
 - Positions readable by anyone outside the team, over Bluetooth or from the
   service.
 - Breaking the CS300 cadence.
@@ -130,9 +131,9 @@ member approving each newcomer (approach B), come later, for clubs.
 - An outing header: Tag id, start time (UTC), firmware and format version.
   Which boat and class a Tag is on lives in the service, not on the Tag.
 - Flash: the track store has its own region, outside the area a firmware
-  update would use. An outing is erased only after the app confirms the
-  service has it. When the store is full of unsynced outings, the oldest is
-  overwritten and the loss is counted and reported at the next sync.
+  update would use. When the store is full, the oldest outing is
+  overwritten, synced or not (the author, 2026-12-06); an unsynced outing
+  lost this way is counted and reported at the next sync.
 - End of an outing: no strokes for some minutes and averaged speed below a
   threshold, never instantaneous GPS speed.
 - Sync over Bluetooth, in its own GATT service: list outings, read one in
