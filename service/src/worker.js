@@ -1,6 +1,11 @@
+import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
 
-export const ROUTES = [{ method: "GET", path: /^\/v1\/health$/, auth: false, handler: async () => json(200, { ok: true }) }]
+export const ROUTES = [
+  { method: "GET", path: /^\/v1\/health$/, auth: false, handler: async () => json(200, { ok: true }) },
+  { method: "POST", path: /^\/v1\/session$/, auth: false, handler: signIn },
+  { method: "DELETE", path: /^\/v1\/session$/, auth: true, handler: signOut },
+]
 
 export async function handle(request, env, deps) {
   const url = new URL(request.url)
@@ -13,7 +18,8 @@ export async function handle(request, env, deps) {
       continue
     }
     try {
-      return await route.handler({ request, env, deps, url, params: m.groups || {}, user: null })
+      const user = route.auth ? await authenticate(request, env, deps) : null
+      return await route.handler({ request, env, deps, url, params: m.groups || {}, user })
     } catch (e) {
       if (e instanceof HttpError) return fail(e.status, e.code)
       console.error("internal error", e && e.stack)

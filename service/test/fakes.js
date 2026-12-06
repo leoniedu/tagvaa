@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite"
 import { readdirSync, readFileSync } from "fs"
 import { randomToken, toB64url } from "../src/http.js"
+import { handle } from "../src/worker.js"
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url)
 const WRITES = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i
@@ -107,4 +108,33 @@ export function fakeR2(pageSize = 1000) {
     },
     keys: () => [...objects.keys()].sort(),
   }
+}
+
+// The Worker with fake bindings, a settable clock and a fake Apple.
+export function makeService() {
+  const clock = { ms: 1_765_000_000_000 }
+  const env = { DB: fakeD1(), OUTINGS: fakeR2(), APPLE_BUNDLE_ID: "com.eleon.tagvaa.recorder", APPLE_TEAM_ID: "ABCDE12345" }
+  const apple = makeApple(env.APPLE_BUNDLE_ID, () => clock.ms)
+  const deps = { fetch: apple.fetch, now: () => clock.ms }
+  async function call(method, path, { token, json, body, headers = {} } = {}) {
+    headers = { ...headers }
+    if (token) headers.authorization = `Bearer ${token}`
+    if (json !== undefined) {
+      headers["content-type"] = "application/json"
+      body = JSON.stringify(json)
+    }
+    const res = await handle(new Request(`https://svc.test${path}`, { method, headers, body }), env, deps)
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    let parsed = null
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(bytes))
+    } catch {}
+    return { status: res.status, json: parsed, bytes, headers: res.headers }
+  }
+  async function signIn(sub = "apple-sub-1") {
+    const r = await call("POST", "/v1/session", { json: { identityToken: await apple.token({ sub }), policyVersion: "1" } })
+    if (r.status !== 200) throw new Error(`sign-in failed: ${r.status} ${JSON.stringify(r.json)}`)
+    return r.json
+  }
+  return { env, deps, clock, apple, call, signIn }
 }
