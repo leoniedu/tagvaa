@@ -215,7 +215,8 @@ uint8_t SyncEngine::claimKeys(const uint8_t *p, size_t n) {
     if (t.keyGen == 0) return BAD_REQUEST;
     // Start clean: whatever is in the store (another firmware's data) is not this team's.
     bool ok = store_.eraseAll() && keys_.set(t);
-    memset(&t, 0, sizeof t);
+    memset(t.dataKey, 0, 32);
+    memset(t.adminKey, 0, 32);
     if (!ok) return STORE_ERROR;
     clearSession();
     keysChanged_ = true;
@@ -238,7 +239,8 @@ uint8_t SyncEngine::rekey(const uint8_t *p, size_t n) {
     t.keyGen = (uint32_t)get(pt + 64, 4);
     memset(pt, 0, sizeof pt);
     uint8_t status = t.keyGen <= cur.keyGen ? STALE_KEYGEN : keys_.set(t) ? OK : STORE_ERROR;
-    memset(&t, 0, sizeof t);
+    memset(t.dataKey, 0, 32);
+    memset(t.adminKey, 0, 32);
     if (status == OK) {
         clearSession();
         keysChanged_ = true;

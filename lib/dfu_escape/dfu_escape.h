@@ -1,11 +1,12 @@
 // Ways back into the UF2 bootloader without the reset button:
 //   - send "dfu" + Enter over USB serial
-//   - hold the front button for 5 s
+//   - hold the front button for 5 s (only with USB connected when dfuButtonNeedsUsb() is set)
 // Call dfuEscapePoll() often from loop(). Other serial lines go to the handler set with
 // setSerialCommandHandler(), if any.
 #pragma once
 
 #include <Arduino.h>
+#include <usb_power.h>
 
 inline void (*&serialCommandHandler())(const char *)
 {
@@ -14,6 +15,13 @@ inline void (*&serialCommandHandler())(const char *)
 }
 
 inline void setSerialCommandHandler(void (*h)(const char *line)) { serialCommandHandler() = h; }
+
+// Set to true where a 5 s press on the water must not stop recording.
+inline bool &dfuButtonNeedsUsb()
+{
+    static bool needsUsb = false;
+    return needsUsb;
+}
 
 inline void dfuEscapePoll()
 {
@@ -47,7 +55,7 @@ inline void dfuEscapePoll()
     if (digitalRead(PIN_BUTTON1) == LOW) { // active low
         if (pressedSince == 0) {
             pressedSince = millis() | 1;
-        } else if (millis() - pressedSince > 5000) {
+        } else if (millis() - pressedSince > 5000 && (!dfuButtonNeedsUsb() || usbPowered())) {
             enterUf2Dfu();
         }
     } else {
