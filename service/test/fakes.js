@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite"
 import { readdirSync, readFileSync } from "fs"
-import { randomToken, toB64url } from "../src/http.js"
+import { randomToken, toB64, toB64url } from "../src/http.js"
 import { handle } from "../src/worker.js"
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url)
@@ -137,4 +137,24 @@ export function makeService() {
     return r.json
   }
   return { env, deps, clock, apple, call, signIn }
+}
+
+export const enc = text => toB64(new TextEncoder().encode(text))
+
+// A team named "Crew" whose admin ("admin", named "Admin") is signed in.
+export async function makeTeam(svc) {
+  const admin = await svc.signIn("admin")
+  const r = await svc.call("POST", "/v1/teams", { token: admin.token, json: { name: enc("Crew"), memberName: enc("Admin") } })
+  if (r.status !== 200) throw new Error(`create team failed: ${r.status}`)
+  return { team: r.json.team, admin }
+}
+
+// Signs in `sub` and brings them into the team through an invite link the admin approves; named `sub`.
+export async function addMember(svc, t, sub, role = "member") {
+  const who = await svc.signIn(sub)
+  const { code } = (await svc.call("POST", `/v1/teams/${t.team}/invites`, { token: t.admin.token, json: { role } })).json
+  await svc.call("POST", "/v1/join", { token: who.token, json: { code, memberName: enc(sub) } })
+  const r = await svc.call("POST", `/v1/teams/${t.team}/requests/${who.user}`, { token: t.admin.token, json: { approve: true } })
+  if (r.status !== 200) throw new Error(`approve failed: ${r.status}`)
+  return who
 }

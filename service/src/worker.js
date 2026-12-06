@@ -1,10 +1,30 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
+import { createTeam, decideRequest, join, listMembers, listTeams, makeInvite } from "./teams.js"
+
+const GROUPS = {
+  team: "[A-Za-z0-9_-]{22}",
+  user: "[A-Za-z0-9_-]{22}",
+  outing: "[0-9a-f]{16}",
+  tag: "[0-9a-f]{12}",
+  kind: "keys|boats",
+  code: "[A-Za-z0-9_-]{22}",
+}
+
+// "/v1/teams/:team" → /^\/v1\/teams\/(?<team>[A-Za-z0-9_-]{22})$/
+const path = p => new RegExp(`^${p.replace(/\//g, "\\/").replace(/:(\w+)/g, (_, g) => `(?<${g}>${GROUPS[g]})`)}$`)
+const route = (method, p, handler, auth = true) => ({ method, path: path(p), handler, auth })
 
 export const ROUTES = [
-  { method: "GET", path: /^\/v1\/health$/, auth: false, handler: async () => json(200, { ok: true }) },
-  { method: "POST", path: /^\/v1\/session$/, auth: false, handler: signIn },
-  { method: "DELETE", path: /^\/v1\/session$/, auth: true, handler: signOut },
+  route("GET", "/v1/health", async () => json(200, { ok: true }), false),
+  route("POST", "/v1/session", signIn, false),
+  route("DELETE", "/v1/session", signOut),
+  route("POST", "/v1/teams", createTeam),
+  route("GET", "/v1/teams", listTeams),
+  route("POST", "/v1/join", join),
+  route("POST", "/v1/teams/:team/invites", makeInvite),
+  route("GET", "/v1/teams/:team/members", listMembers),
+  route("POST", "/v1/teams/:team/requests/:user", decideRequest),
 ]
 
 export async function handle(request, env, deps) {
