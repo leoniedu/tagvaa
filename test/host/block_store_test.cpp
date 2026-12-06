@@ -67,6 +67,7 @@ static void append_list_read() {
     OutingInfo a = info(s, 0), b = info(s, 1);
     assert(a.outingId == 0xA1 && a.blocks == 3 && a.firstBlockSeq == 0 && a.keyGen == 1);
     assert(a.hasEnd && a.closed && !a.confirmed);
+    assert(a.lastChunk == 2 && b.lastChunk == 1);
     assert(b.outingId == 0xB2 && b.blocks == 2 && b.firstBlockSeq == 3 && !b.hasEnd && b.closed);
     uint8_t out[BLOCK_SIZE];
     assert(s.readBlock(0xA1, 1, out));
@@ -131,6 +132,7 @@ static void wrap(bool confirmFirst) {
         assert(t.outingCount() == 2);
         OutingInfo a = info(t, 0), b = info(t, 1);
         assert(a.outingId == 0xA1 && a.blocks == 14 && a.firstBlockSeq == 16 && a.hasEnd);
+        assert(a.lastChunk == 29 && b.lastChunk == 11);
         assert(b.outingId == 0xB2 && b.blocks == 12);
         uint8_t out[BLOCK_SIZE];
         assert(t.readBlock(0xA1, 20, out));

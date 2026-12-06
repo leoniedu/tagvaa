@@ -17,6 +17,7 @@ struct OutingInfo {
     uint32_t firstBlockSeq;
     uint16_t blocks;
     uint32_t keyGen;
+    uint32_t lastChunk; // highest chunkIndex stored
     bool confirmed, closed, hasEnd;
 };
 
@@ -47,7 +48,7 @@ class BlockStore
     };
     struct Entry {
         uint64_t id;
-        uint32_t firstBlockSeq, keyGen, firstChunk;
+        uint32_t firstBlockSeq, keyGen, firstChunk, lastChunk;
         uint16_t blocks, firstSlot;
         bool confirmed, hasEnd;
     };

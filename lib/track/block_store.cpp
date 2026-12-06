@@ -41,6 +41,7 @@ void BlockStore::addBlock(uint32_t slot, const Header &h) {
     if (i >= 0) {
         e_[i].blocks++;
         e_[i].hasEnd = e_[i].hasEnd || (h.flags & 2);
+        if (h.chunk > e_[i].lastChunk) e_[i].lastChunk = h.chunk;
         return;
     }
     if (count_ == MAX_OUTINGS) remove(0); // its blocks stay until the ring reaches them
@@ -49,6 +50,7 @@ void BlockStore::addBlock(uint32_t slot, const Header &h) {
     e.firstBlockSeq = h.seq;
     e.keyGen = h.keyGen;
     e.firstChunk = h.chunk;
+    e.lastChunk = h.chunk;
     e.blocks = 1;
     e.firstSlot = (uint16_t)slot;
     e.confirmed = false;
@@ -172,6 +174,7 @@ bool BlockStore::outing(int i, OutingInfo &o) const {
     o.firstBlockSeq = e.firstBlockSeq;
     o.blocks = e.blocks;
     o.keyGen = e.keyGen;
+    o.lastChunk = e.lastChunk;
     o.confirmed = e.confirmed;
     o.closed = e.id != recording_;
     o.hasEnd = e.hasEnd;
