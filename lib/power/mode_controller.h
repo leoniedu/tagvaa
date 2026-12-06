@@ -1,7 +1,9 @@
 // Paddling / idle modes for M6 (spec: docs/superpowers/specs/2026-11-23-m6-power-battery-test-design.md).
 //
 // Paddling: GNSS on. Entered when the stroke tracker has a rate for 10 s, or when an idle
-// fix lands outside the anchor circle. Left after 3 min with no rate and no fix >= 0.5 m/s.
+// fix lands outside the anchor circle. Left after 3 min with no rate and no movement, where
+// moving means a good fix >= 30 m from the good fix of 60 s before (GPS speed reads up to
+// 1.65 m/s at rest, so it is not used).
 // Only good fixes (>= minSats, HDOP <= maxHdop) set or trip the anchor or count as moving:
 // under weak sky the position wanders more than the anchor radius (t_gnss, 2026-12-04).
 // Idle: GNSS asleep, one fix every 15 min (60 s timeout, back-off 15/30/60 min after
@@ -20,7 +22,9 @@ enum class Trigger : uint8_t { None = 0, Strokes = 1, Anchor = 2 };
 
 struct ModeParams {
     uint32_t rateOnMs = 10000, quietMs = 180000;
-    float stillSpeed = 0.5f, anchorRadiusM = 200.0f;
+    float anchorRadiusM = 200.0f;
+    uint32_t moveWindowMs = 60000;
+    float moveMinM = 30.0f;
     uint8_t minSats = 6;
     float maxHdop = 2.0f;
     uint32_t idleEveryMs = 900000, maxIdleEveryMs = 3600000, fixTimeoutMs = 60000, movementGapMs = 60000;
@@ -76,6 +80,10 @@ class ModeController
     uint32_t rateStart_ = 0, lastRate_ = 0, lastMoving_ = 0;
     Pos ring_[3];
     int ringN_ = 0, ringHead_ = 0;
+    static const int MOVE_N = 16;           // good fixes >= 5 s apart, covering moveWindowMs + 10 s
+    static const uint32_t MOVE_STEP_MS = 5000;
+    Pos move_[MOVE_N];
+    int moveN_ = 0, moveHead_ = 0;
 
     bool anchorSet_ = false;
     double anchorLat_ = 0, anchorLon_ = 0;

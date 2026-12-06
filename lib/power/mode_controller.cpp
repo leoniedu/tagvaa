@@ -64,7 +64,18 @@ void ModeController::fix(uint32_t now, const Fix &f)
         ring_[ringHead_] = {f.lat, f.lon, now};
         ringHead_ = (ringHead_ + 1) % 3;
         if (ringN_ < 3) ringN_++;
-        if (f.speed_ms >= P.stillSpeed) lastMoving_ = now;
+        const Pos *ref = nullptr;
+        for (int i = 0; i < moveN_; i++) {
+            uint32_t age = now - move_[i].t;
+            if (age >= P.moveWindowMs && age <= P.moveWindowMs + 10000 && (!ref || age < now - ref->t)) ref = &move_[i];
+        }
+        if (ref && distanceM(ref->lat, ref->lon, f.lat, f.lon) >= P.moveMinM) lastMoving_ = now;
+        int newest = (moveHead_ + MOVE_N - 1) % MOVE_N;
+        if (moveN_ == 0 || now - move_[newest].t >= MOVE_STEP_MS) {
+            move_[moveHead_] = {f.lat, f.lon, now};
+            moveHead_ = (moveHead_ + 1) % MOVE_N;
+            if (moveN_ < MOVE_N) moveN_++;
+        }
         return;
     }
     if (!running_) return;
@@ -111,6 +122,7 @@ void ModeController::enterPaddling(Trigger t, uint32_t now)
     trigger_ = t;
     running_ = false; // a running idle fix is superseded by continuous GNSS
     ringN_ = ringHead_ = 0;
+    moveN_ = moveHead_ = 0;
     lastRate_ = lastMoving_ = now;
 }
 

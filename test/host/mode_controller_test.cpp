@@ -82,13 +82,6 @@ static void idle_after_3_quiet_minutes() {
     assert(!s.c.gnssWanted());
 }
 
-static void moving_without_strokes_stays_paddling() {
-    Sim s;
-    s.run(21, true);
-    Fix moving = fixAt(LAT0, LON0, 1.0f);
-    s.run(400, false, &moving);
-    assert(s.c.mode() == Mode::Paddling);
-}
 
 // 200 m: by a window, good-looking fixes landed more than 50 m off (2026-12-05).
 static void anchor_trips_outside_200m() {
@@ -155,6 +148,38 @@ static void poor_fixes_do_not_anchor_on_idle_entry() {
     Fix poor = poorFixAt(LAT0, LON0, 0.2f);
     while (s.c.mode() == Mode::Paddling) s.step(false, &poor);
     assert(!s.c.anchorSet());
+}
+
+// GPS speed reads up to 1.65 m/s at rest (M6 devlog): only displacement counts as moving.
+static void still_with_noisy_speed_goes_idle() {
+    Sim s;
+    s.run(21, true); // last rate at +20 s
+    for (int i = 0; s.c.mode() == Mode::Paddling && s.t <= 20000 + 180000 + 61000; i++) {
+        double dn = (i * 37 % 11 - 5), de = (i * 53 % 11 - 5); // +-5 m
+        Fix f = fixAt(LAT0 + dn / 111320.0, LON0 + de / 108450.0, 1.65f);
+        s.step(false, &f);
+    }
+    assert(s.c.mode() == Mode::Idle);
+}
+
+static void slow_drift_stays_paddling() {
+    Sim s;
+    s.run(21, true);
+    for (int i = 0; i < 600; i++) {
+        Fix f = fixAt(LAT0 + i * 1.0 / 111320.0, LON0, 1.0f); // 1 m/s north
+        s.step(false, &f);
+    }
+    assert(s.c.mode() == Mode::Paddling);
+}
+
+static void poor_fixes_ignored_for_moving() {
+    Sim s;
+    s.run(21, true);
+    for (int i = 0; i < 181; i++) {
+        Fix f = poorFixAt(LAT0 + i * 1.0 / 111320.0, LON0, 1.0f);
+        s.step(false, &f);
+    }
+    assert(s.c.mode() == Mode::Idle);
 }
 
 // Under a roof a fix may come, but poor: schedule it like a failure (5, 10, 20 ... min).
@@ -326,7 +351,6 @@ static void survives_millis_wrap() {
 int main() {
     strokes_enter_paddling_after_10s(0);
     idle_after_3_quiet_minutes();
-    moving_without_strokes_stays_paddling();
     anchor_trips_outside_200m();
     anchor_distance_for_the_log();
     poor_fix_does_not_trip_anchor();
@@ -342,6 +366,9 @@ int main() {
     movement_without_sky_stays_rare();
     idle_fix_ended_once();
     survives_millis_wrap();
+    slow_drift_stays_paddling();
+    poor_fixes_ignored_for_moving();
+    still_with_noisy_speed_goes_idle();
     printf("ok\n");
     return 0;
 }
