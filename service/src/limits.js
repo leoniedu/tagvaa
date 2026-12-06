@@ -1,0 +1,13 @@
+export const SESSION_IDLE_MS = 90 * 24 * 3600 * 1000
+export const NAME_MAX = 512
+export const SUMMARY_MAX = 8192
+export const BOATS_MAX = 65536
+export const KEYS_MAX = 16384
+export const BLOCK = 512
+export const OUTING_BLOCKS_MAX = 1000
+export const TEAM_BYTES_MAX = 1_000_000_000
+export const TEAMS_PER_USER = 20
+export const PENDING_PER_TEAM = 50
+export const LIST_PAGE = 500
+export const APPLE_KEYS_TTL_MS = 3600 * 1000
+export const REKEY_SEALED = 96

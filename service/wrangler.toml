@@ -1,0 +1,17 @@
+name = "tagvaa-service"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APPLE_BUNDLE_ID = "com.eleon.tagvaa.recorder"
+APPLE_TEAM_ID = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tagvaa"
+database_id = "set-at-deploy"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "OUTINGS"
+bucket_name = "tagvaa-outings"
