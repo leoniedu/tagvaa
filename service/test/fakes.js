@@ -100,11 +100,11 @@ export function fakeR2(pageSize = 1000) {
       for (const k of Array.isArray(keys) ? keys : [keys]) objects.delete(k)
     },
     async list({ prefix = "", cursor } = {}) {
-      const all = [...objects.keys()].filter(k => k.startsWith(prefix)).sort()
-      const start = cursor ? Number(cursor) : 0
-      const page = all.slice(start, start + pageSize)
-      const truncated = start + pageSize < all.length
-      return { objects: page.map(key => ({ key })), truncated, cursor: truncated ? String(start + pageSize) : undefined }
+      // The cursor is the last key returned, so deleting listed keys does not shift the next page.
+      const all = [...objects.keys()].filter(k => k.startsWith(prefix) && (!cursor || k > cursor)).sort()
+      const page = all.slice(0, pageSize)
+      const truncated = all.length > pageSize
+      return { objects: page.map(key => ({ key })), truncated, cursor: truncated ? page[page.length - 1] : undefined }
     },
     keys: () => [...objects.keys()].sort(),
   }

@@ -1,6 +1,18 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
-import { createTeam, decideRequest, join, listMembers, listTeams, makeInvite } from "./teams.js"
+import {
+  createTeam,
+  decideRequest,
+  deleteAccount,
+  join,
+  listMembers,
+  listTeams,
+  makeInvite,
+  removeMember,
+  removeTeam,
+  renameMe,
+  renameTeam,
+} from "./teams.js"
 
 const GROUPS = {
   team: "[A-Za-z0-9_-]{22}",
@@ -19,12 +31,17 @@ export const ROUTES = [
   route("GET", "/v1/health", async () => json(200, { ok: true }), false),
   route("POST", "/v1/session", signIn, false),
   route("DELETE", "/v1/session", signOut),
+  route("DELETE", "/v1/account", deleteAccount),
   route("POST", "/v1/teams", createTeam),
   route("GET", "/v1/teams", listTeams),
   route("POST", "/v1/join", join),
   route("POST", "/v1/teams/:team/invites", makeInvite),
   route("GET", "/v1/teams/:team/members", listMembers),
   route("POST", "/v1/teams/:team/requests/:user", decideRequest),
+  route("DELETE", "/v1/teams/:team/members/:user", removeMember),
+  route("PUT", "/v1/teams/:team/name", renameTeam),
+  route("PUT", "/v1/teams/:team/members/me/name", renameMe),
+  route("DELETE", "/v1/teams/:team", removeTeam),
 ]
 
 export async function handle(request, env, deps) {
