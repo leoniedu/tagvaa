@@ -349,6 +349,26 @@ static void read_waits_for_buffer() {
     assert(r.link.data.size() == 9 && r.link.ind.size() == before + 1);
 }
 
+// The firmware hands the engine a link that takes a few frames per loop() pass: a long READ
+// must not hold the loop (accelerometer FIFO, loop guard).
+static void read_in_slices() {
+    Rig r;
+    r.claim();
+    addOuting(r, 0xB2, 3);
+    assert(r.auth(1, DATA_KEY) == OK);
+    size_t before = r.link.ind.size();
+    BudgetLink first(r.link, 4);
+    r.eng->command(readReq(0xB2, 0).data(), 13, first);
+    assert(r.link.data.size() == 4 && r.link.ind.size() == before);
+    BudgetLink second(r.link, 4);
+    r.eng->pump(second);
+    assert(r.link.data.size() == 8 && r.link.ind.size() == before);
+    BudgetLink third(r.link, 4);
+    r.eng->pump(third);
+    assert(r.link.data.size() == 9 && r.link.ind.size() == before + 1);
+    assert(blocksOf(r.link.data).size() == 3 && get(&r.link.ind.back()[10], 4) == 3);
+}
+
 static void read_resumes_from_chunk() {
     Rig r;
     r.claim();
@@ -469,6 +489,7 @@ int main() {
     list_pages();
     read_streams_blocks();
     read_waits_for_buffer();
+    read_in_slices();
     read_resumes_from_chunk();
     small_mtu();
     confirm_flow();

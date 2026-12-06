@@ -55,6 +55,7 @@ constexpr uint8_t LOW_READINGS = 3;
 constexpr uint32_t KEYS_START = 0x6C000, META_START = 0x6E000, BLOCKS_START = 0x70000, BLOCKS_END = 0xED000;
 constexpr uint32_t FIX_FRESH_MS = 1500;
 constexpr uint16_t FW_VERSION = 0x0701;
+constexpr int SYNC_FRAMES_PER_LOOP = 8; // a READ in slices: the FIFO holds 320 ms
 
 // Sync service 5a1d0001-7c4e-4f0b-9b8e-74616776610a and its characteristics, LSB first.
 const uint8_t UUID_SYNC[16] = {0x0a, 0x61, 0x76, 0x67, 0x61, 0x74, 0x8e, 0x9b, 0x0b, 0x4f, 0x4e, 0x7c, 0x01, 0x00, 0x1d, 0x5a};
@@ -538,12 +539,14 @@ void handleSync()
             sessionConn = w.conn;
         }
         BleSyncLink link(w.conn);
-        engine->command(w.data, w.len, link);
+        BudgetLink budget(link, SYNC_FRAMES_PER_LOOP);
+        engine->command(w.data, w.len, budget);
         controlTail = (controlTail + 1) % CONTROL_QUEUE;
     }
     if (sessionConn != BLE_CONN_HANDLE_INVALID) {
         BleSyncLink link(sessionConn);
-        engine->pump(link);
+        BudgetLink budget(link, SYNC_FRAMES_PER_LOOP);
+        engine->pump(budget);
     }
 }
 

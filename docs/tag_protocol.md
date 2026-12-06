@@ -143,12 +143,13 @@ nothing depends on the MTU iOS picks.
    of the block's keyGen. On a gap or a bad tag, READ again from that chunk.
 5. Upload the sealed blocks to the service unchanged (it stores ciphertext; the outingId and
    chunkIndex make re-uploads harmless).
-6. After the service acknowledges the whole outing, CONFIRM it. The Tag then overwrites it
-   first when the flash is full; unconfirmed outings that get overwritten are counted in HELLO's
-   `lostOutings`.
+6. After the service acknowledges the whole outing, CONFIRM it. The store is a ring: when it is
+   full the oldest blocks are overwritten, confirmed or not, and an unconfirmed outing that loses
+   its first block is counted in HELLO's `lostOutings`. Syncing oldest first keeps that from
+   happening to outings the service does not have.
 
-The outing being recorded (not closed) can be READ for a live view but not confirmed. A READ
-in progress makes other requests BUSY until its response; disconnecting cancels it.
+The outing being recorded (not closed) can be READ for a live view but not confirmed. A second
+READ while one is running gets BUSY; disconnecting cancels it.
 
 **Claim (a new Tag, by an admin):** HELLO shows `claimed` 0. Make an X25519 key pair, send
 CLAIM_BEGIN with the public key, get the Tag's public key, derive `K_claim`, and send

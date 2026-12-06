@@ -191,12 +191,14 @@ meaningful as a cadence.
 - **Outings.** Paddling mode on a claimed Tag, on battery, at or above
   3.40 V. One record a second (position, speed, course, fix quality, rate,
   the time of each stroke), ~7–9 bytes as deltas, so a 512-byte block holds
-  about a minute; 1000 blocks (~16 h of paddling) in a flash ring that
-  overwrites confirmed outings first. Ends after 3 quiet minutes, on USB
+  about a minute; 1000 blocks (~16 h of paddling) in a flash ring (oldest
+  overwritten first; an unconfirmed outing lost that way is counted). Ends after 3 quiet minutes, on USB
   power, low battery, or a key change. A car or trailer trip (≥ 420 m a
   minute without strokes) keeps one point every 30 s.
 - **Paddling now ends by displacement**: moving means ≥ 30 m over 60 s,
   not GPS speed, which read up to 1.65 m/s while still (M6).
+- **Sync while paddling:** a READ goes out 8 frames per `loop()` pass
+  (~30 KB/s), so the accelerometer FIFO and the loop guard never wait on it.
 - **Safety on the water:** the 5 s button press enters the bootloader only
   with USB connected; positions never go out on the Nordic UART stream.
 - **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 44.8 KB,
