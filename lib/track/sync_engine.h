@@ -19,21 +19,6 @@ class SyncLink
     virtual size_t maxPayload() const { return 244; }        // ATT MTU - 3
 };
 
-// Passes at most `frames` Data frames to another link, then reports it busy, so pump() returns
-// and the caller's loop runs between slices of a long READ.
-class BudgetLink : public SyncLink
-{
-  public:
-    BudgetLink(SyncLink &inner, int frames) : inner_(inner), left_(frames) {}
-    void indicate(const uint8_t *p, size_t n) override { inner_.indicate(p, n); }
-    bool notifyData(const uint8_t *p, size_t n) override { return left_-- > 0 && inner_.notifyData(p, n); }
-    size_t maxPayload() const override { return inner_.maxPayload(); }
-
-  private:
-    SyncLink &inner_;
-    int left_;
-};
-
 class SyncEngine
 {
   public:

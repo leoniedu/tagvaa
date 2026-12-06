@@ -241,7 +241,8 @@ uint32_t BlockStore::blocksUsed() const {
 
 bool BlockStore::eraseAll() {
     bool ok = true;
-    for (uint32_t s = 0; s < slots_; s += PER_PAGE) ok = io_.erasePage(addr(s)) && ok;
+    for (uint32_t s = 0; s < slots_; s += PER_PAGE)
+        if (!isFree(addr(s), FLASH_PAGE)) ok = io_.erasePage(addr(s)) && ok;
     ok = meta_.clear() && ok;
     count_ = 0;
     head_ = 0;

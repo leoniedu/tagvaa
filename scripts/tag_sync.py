@@ -225,7 +225,10 @@ class Session:
     async def request(self, op, payload=b"", timeout=10.0, ok=(0,)):
         await self.client.write_gatt_char(CONTROL, bytes([op]) + payload, response=True)
         while True:
-            r = await asyncio.wait_for(self.responses.get(), timeout)
+            try:
+                r = await asyncio.wait_for(self.responses.get(), timeout)
+            except asyncio.TimeoutError:
+                raise TagError(f"op 0x{op:02x}: no response in {timeout:.0f} s") from None
             if r[0] == op | 0x80:
                 break
         if r[1] not in ok:
@@ -351,7 +354,8 @@ async def run(args):
             _, tag_pub = await s.request(CLAIM_BEGIN, public_key(secret))
             data_key, admin_key = os.urandom(32), os.urandom(32)
             save_keys(args.keys, {1: (data_key, admin_key)})  # before sending: never a claimed Tag with lost keys
-            await s.request(CLAIM_KEYS, claim_sealed(secret, tag_pub, data_key, admin_key, 1))
+            # the Tag erases its store first: up to ~15 s on a Tag that held other firmware
+            await s.request(CLAIM_KEYS, claim_sealed(secret, tag_pub, data_key, admin_key, 1), timeout=60.0)
             print(f"claimed Tag {h['tagId']} with keyGen 1; keys in {args.keys}")
         elif args.cmd == "list":
             h = await s.auth(keys, ROLE_DATA)
@@ -373,7 +377,10 @@ async def run(args):
                 if o["keyGen"] not in keys:
                     print(f"# {o['outingId']:016x}: no key for keyGen {o['keyGen']}, skipped", file=sys.stderr)
                     continue
-                await pull_outing(s, o, keys, args.out)
+                try:
+                    await pull_outing(s, o, keys, args.out)
+                except TagError as e:
+                    print(f"# {e}; skipped", file=sys.stderr)
         elif args.cmd == "confirm":
             await s.auth(keys, ROLE_DATA)
             for x in args.ids:
@@ -390,7 +397,7 @@ async def run(args):
             print(f"re-keyed Tag {h['tagId']}: keyGen {gen} -> {gen + 1}")
         elif args.cmd == "release":
             h = await s.auth(keys, ROLE_ADMIN)
-            await s.request(RELEASE)
+            await s.request(RELEASE, timeout=60.0)  # erases the store
             print(f"released Tag {h['tagId']}: keys and outings erased")
     finally:
         await s.client.disconnect()

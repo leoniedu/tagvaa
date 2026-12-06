@@ -30,7 +30,7 @@ SyncEngine::~SyncEngine() { clearSession(); }
 void SyncEngine::clearSession() {
     challengeFresh_ = authData_ = authAdmin_ = claimBegun_ = false;
     reading_ = loaded_ = false;
-    memset(claimSecret_, 0, sizeof claimSecret_);
+    wipe(claimSecret_, sizeof claimSecret_);
 }
 
 void SyncEngine::disconnected() { clearSession(); }
@@ -78,6 +78,7 @@ void SyncEngine::hello(SyncLink &link) {
     rng_.fill(challenge_, sizeof challenge_);
     challengeFresh_ = true;
     authData_ = authAdmin_ = false;
+    reading_ = loaded_ = false; // a READ the phone could not receive (Data not subscribed)
     uint8_t r[36];
     r[0] = PROTO;
     put(r + 1, fw_, 2);
@@ -102,7 +103,7 @@ uint8_t SyncEngine::auth(const uint8_t *p, size_t n) {
     if (role == 1) deriveKey(k, keys_.keys().dataKey, 32, INFO_AUTH);
     else deriveKey(k, keys_.keys().adminKey, 32, INFO_ADMIN);
     bool ok = authCheck(k, challenge_, p + 1, role, p + 17);
-    memset(k, 0, sizeof k);
+    wipe(k, sizeof k);
     if (!ok) return AUTH_FAILED;
     authData_ = true;
     authAdmin_ = role == 2;
@@ -205,18 +206,20 @@ uint8_t SyncEngine::claimKeys(const uint8_t *p, size_t n) {
     uint8_t k[32], pt[68], nonce[12] = {};
     claimKey(k, claimSecret_, claimTagPub_, claimPhonePub_);
     bool opened = aeadOpen(pt, k, nonce, (const uint8_t *)CLAIM_AD, strlen(CLAIM_AD), p, 68, p + 68);
-    memset(k, 0, sizeof k);
+    wipe(k, sizeof k);
     if (!opened) return AUTH_FAILED;
     TeamKeys t;
     memcpy(t.dataKey, pt, 32);
     memcpy(t.adminKey, pt + 32, 32);
     t.keyGen = (uint32_t)get(pt + 64, 4);
-    memset(pt, 0, sizeof pt);
-    if (t.keyGen == 0) return BAD_REQUEST;
+    wipe(pt, sizeof pt);
+    if (t.keyGen == 0) {
+        wipe(&t, sizeof t);
+        return BAD_REQUEST;
+    }
     // Start clean: whatever is in the store (another firmware's data) is not this team's.
     bool ok = store_.eraseAll() && keys_.set(t);
-    memset(t.dataKey, 0, 32);
-    memset(t.adminKey, 0, 32);
+    wipe(&t, sizeof t);
     if (!ok) return STORE_ERROR;
     clearSession();
     keysChanged_ = true;
@@ -231,16 +234,15 @@ uint8_t SyncEngine::rekey(const uint8_t *p, size_t n) {
     deriveKey(k, cur.adminKey, 32, INFO_REKEY);
     put(ad, cur.keyGen, 4);
     bool opened = aeadOpen(pt, k, p, ad, sizeof ad, p + 12, 68, p + 12 + 68);
-    memset(k, 0, sizeof k);
+    wipe(k, sizeof k);
     if (!opened) return AUTH_FAILED;
     TeamKeys t;
     memcpy(t.dataKey, pt, 32);
     memcpy(t.adminKey, pt + 32, 32);
     t.keyGen = (uint32_t)get(pt + 64, 4);
-    memset(pt, 0, sizeof pt);
+    wipe(pt, sizeof pt);
     uint8_t status = t.keyGen <= cur.keyGen ? STALE_KEYGEN : keys_.set(t) ? OK : STORE_ERROR;
-    memset(t.dataKey, 0, 32);
-    memset(t.adminKey, 0, 32);
+    wipe(&t, sizeof t);
     if (status == OK) {
         clearSession();
         keysChanged_ = true;

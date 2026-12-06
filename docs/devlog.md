@@ -197,15 +197,21 @@ meaningful as a cadence.
   minute without strokes) keeps one point every 30 s.
 - **Paddling now ends by displacement**: moving means ≥ 30 m over 60 s,
   not GPS speed, which read up to 1.65 m/s while still (M6).
-- **Sync while paddling:** a READ goes out 8 frames per `loop()` pass
-  (~30 KB/s), so the accelerometer FIFO and the loop guard never wait on it.
+- **Sync never blocks the loop** (`lib/track/sync_port`, host-tested):
+  responses go to the SoftDevice without waiting for the phone's
+  confirmation (Bluefruit's `indicate()` waits forever and hangs if the
+  phone drops), a READ goes out in slices of 8 frames or 20 ms per
+  `loop()` pass, and claim and release erases feed the loop guard. One
+  phone syncs at a time (others get BUSY for 15 s), and a link idle for
+  30 s is dropped unless it carries the cadence or the text stream, so
+  phones cannot keep the CS300 out.
 - **Safety on the water:** the 5 s button press enters the bootloader only
   with USB connected; positions never go out on the Nordic UART stream.
-- **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 44.8 KB,
-  image ends at 0x5B898, below the key store at 0x6C000; the build now
-  fails if it reaches it); 13 host tests pass; `scripts/tag_sync.py` passes
+- **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 46.4 KB,
+  image ends at 0x5BC80, below the key store at 0x6C000; the build now
+  fails if it reaches it); 14 host tests pass; `scripts/tag_sync.py` passes
   the CryptoKit vectors and runs claim → pull → confirm → re-key → release
-  against the firmware's sync engine in `test/host/tag_sim.cpp`, at MTU 247
+  against the firmware's sync port and engine in `test/host/tag_sim.cpp`, at MTU 247
   and 185.
 - **Changed on the way:** iPhones often use ATT MTU 185, so Data frames
   are now `[chunk][offset][bytes]` as large as the link allows, and LIST
@@ -213,8 +219,12 @@ meaningful as a cadence.
 - **Bench pending (needs the Tag):** flash; nRF Connect shows the sync
   service in the advertising packet; CS300 cadence as in M6; button with
   and without USB; an unclaimed Tag records nothing; then the
-  `tag_sync.py` round: claim, a 5-minute 1 Hz shake by a window, list,
-  pull (~300 rows, rate ~60, one stroke a row), confirm, re-key, release.
+  `tag_sync.py` round: claim (time it), a 5-minute 1 Hz shake by a window,
+  list, pull (~300 rows, rate ~60, one stroke a row), confirm, re-key,
+  release. Also: a sync while shaking (no `# FIFO overrun`), a phone
+  walked out of range mid-sync, two phones at once, a page erase with
+  the CS300 and a phone connected, and the loop task's stack high-water
+  mark.
 
 ### 1 — Hello world (`m1_hello.uf2`)
 

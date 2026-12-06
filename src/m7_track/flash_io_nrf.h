@@ -15,6 +15,8 @@
 class NrfFlashIo : public FlashIo
 {
   public:
+    volatile uint32_t *aliveMs = nullptr; // fed after each erase: claim and release erase ~125 pages
+
     void read(uint32_t addr, void *dst, uint32_t len) override { memcpy(dst, (const void *)addr, len); }
 
     bool write(uint32_t addr, const void *src, uint32_t len) override // addr, len: multiples of 4
@@ -37,7 +39,10 @@ class NrfFlashIo : public FlashIo
             const uint32_t *p = (const uint32_t *)addr;
             bool ff = true;
             for (uint32_t k = 0; k < FLASH_PAGE / 4 && ff; k++) ff = p[k] == 0xFFFFFFFF;
-            if (ff) return true;
+            if (ff) {
+                if (aliveMs) *aliveMs = millis();
+                return true;
+            }
             delay(1);
         }
         return false;

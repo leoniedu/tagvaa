@@ -175,6 +175,21 @@ static void erase_all() {
     assert(r.store->outingCount() == 1 && r.flash.at(BLOCKS) == 0xA7);
 }
 
+// Claim and release erase the store while the phone waits: block pages already blank are
+// skipped (the 2 meta pages are always erased).
+static void erase_all_skips_blank_pages() {
+    Rig r; // 4 block pages
+    outing(*r.store, 0xA1, 3); // block page 0 only
+    int before = r.flash.erases;
+    assert(r.store->eraseAll());
+    assert(r.flash.erases - before == 1 + 2);
+    before = r.flash.erases;
+    assert(r.store->eraseAll());
+    assert(r.flash.erases - before == 2);
+    r.reload();
+    assert(r.store->outingCount() == 0 && r.store->nextBlockSeq() == 0);
+}
+
 int main() {
     append_list_read();
     reload_finds_head();
@@ -184,6 +199,7 @@ int main() {
     wrap_over_confirmed_is_not_lost();
     meta_compaction();
     erase_all();
+    erase_all_skips_blank_pages();
     printf("block_store_test: all passed\n");
     return 0;
 }

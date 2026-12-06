@@ -10,7 +10,7 @@ static void put32(uint8_t *p, uint32_t v) {
     for (int i = 0; i < 4; i++) p[i] = (uint8_t)(v >> (8 * i));
 }
 
-OutingRecorder::~OutingRecorder() { memset(kOut_, 0, sizeof kOut_); }
+OutingRecorder::~OutingRecorder() { wipe(kOut_, sizeof kOut_); }
 
 void OutingRecorder::start(const TeamKeys &k) {
     do {
@@ -67,14 +67,14 @@ void OutingRecorder::end(EndReason r, uint32_t utc_s) {
     seal(true);
     active_ = false;
     store_.setRecording(0);
-    memset(kOut_, 0, sizeof kOut_);
+    wipe(kOut_, sizeof kOut_);
 }
 
 void OutingRecorder::abandon() {
     active_ = false;
     len_ = 0;
     store_.setRecording(0);
-    memset(kOut_, 0, sizeof kOut_);
+    wipe(kOut_, sizeof kOut_);
 }
 
 void OutingRecorder::seal(bool last) {
@@ -96,7 +96,7 @@ void OutingRecorder::seal(bool last) {
     memcpy(nonce, b + 12, 8);
     memcpy(nonce + 8, b + 20, 4);
     aeadSeal(b + BLOCK_HEADER, b + BLOCK_TAG_AT, kOut_, nonce, b, BLOCK_HEADER, buf_, len_);
-    if (!store_.append(b)) writeFailures_++;
+    if (!store_.append(b) && !store_.append(b)) writeFailures_++; // a retry goes to the next slot
     chunk_++;
     len_ = 0;
 }

@@ -243,6 +243,18 @@ static void abandon_writes_nothing() {
     assert(used > 0 && r.store->blocksUsed() == 0 && r.store->outingCount() == 0);
 }
 
+// A block write that fails is retried once in the next slot, so a minute of track is not lost.
+static void failed_append_is_retried() {
+    Rig r;
+    r.rec->start(keys(1));
+    r.flash.tearNextWrite = true;
+    for (uint32_t t = 0; t < 120; t++) r.rec->second(moving(t, 3.0, true));
+    r.rec->end(EndReason::Quiet, T0 + 120);
+    assert(r.rec->writeFailures() == 0);
+    Decoded d = decode(*r.store, 0, keys(1));
+    assert(d.points.size() == 120 && d.chunks.front() == 0);
+}
+
 int main() {
     outing_round_trip();
     trailer_trip_is_sparse();
@@ -251,6 +263,7 @@ int main() {
     rekey_mid_outing_starts_new_outing();
     nonce_never_repeats();
     abandon_writes_nothing();
+    failed_append_is_retried();
     printf("outing_recorder_test: all passed\n");
     return 0;
 }

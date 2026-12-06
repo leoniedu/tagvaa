@@ -31,3 +31,6 @@ void claimKey(uint8_t kClaim[32], const uint8_t tagSecret[32], const uint8_t tag
 
 // First 16 bytes of SHA-512, for the key store's check.
 void sha512Check16(uint8_t out[16], const uint8_t *p, size_t n);
+
+// Zeroes key material in a way the compiler keeps (crypto_wipe).
+void wipe(void *p, size_t n);

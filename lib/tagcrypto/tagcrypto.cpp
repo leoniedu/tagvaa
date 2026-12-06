@@ -47,7 +47,7 @@ bool aeadOpen(uint8_t *pt, const uint8_t key[32], const uint8_t nonce[12], const
     uint8_t want[16];
     aeadTag(want, key, nonce, ad, adLen, ct, ctLen);
     if (crypto_verify16(want, tag) != 0) {
-        memset(pt, 0, ctLen);
+        wipe(pt, ctLen);
         return false;
     }
     crypto_chacha20_ietf(pt, ct, ctLen, key, nonce, 1);
@@ -94,3 +94,5 @@ void sha512Check16(uint8_t out[16], const uint8_t *p, size_t n) {
     crypto_sha512(h, p, n);
     memcpy(out, h, 16);
 }
+
+void wipe(void *p, size_t n) { crypto_wipe(p, n); }

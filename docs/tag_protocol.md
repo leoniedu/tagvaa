@@ -55,7 +55,7 @@ Meta records (32 bytes, `RecordLog`): `0x01` CONFIRM, bytes 4–11 outingId; `0x
 | 32–495 | ciphertext (ptLen bytes), then `0xFF` padding |
 | 496–511 | Poly1305 tag |
 
-Sealed with `K_out` of that keyGen, nonce `outingId(8) ‖ chunkIndex(4)`, AAD = bytes 0–31. Written bytes 4–511 first, bytes 0–3 last. All `0xFF` = free; byte 0 `0xFF` but not all `0xFF` = torn, skipped. Each chunk's plaintext starts with a KEY record, so every block decodes on its own.
+Sealed with `K_out` of that keyGen, nonce `outingId(8) ‖ chunkIndex(4)`, AAD = bytes 0–31. Written bytes 4–511 first, bytes 0–3 last. All `0xFF` = free; byte 0 `0xFF` but not all `0xFF` = torn, skipped. Each chunk's plaintext starts with a KEY record (or is only the END, when it did not fit the previous chunk), so every block decodes on its own.
 
 ## Track format v1 (block plaintext)
 
@@ -90,15 +90,16 @@ Requests are written to Control as `[op][payload]`; every request gets one indic
 | `0x12` REKEY | nonce 12, sealed 84 | — | claimed |
 | `0x13` RELEASE | — | — | admin |
 
-- HELLO makes a new random challenge and clears the session's auth. AUTH spends the challenge (one attempt per HELLO). Admin auth also grants data. Disconnect clears the session.
+- HELLO makes a new random challenge, clears the session's auth and cancels a running READ. AUTH spends the challenge (one attempt per HELLO). Admin auth also grants data. Disconnect clears the session.
 - LIST entry: outingId u64, firstBlockSeq u32, blocks u16, keyGen u32, flags u8 (bit0 confirmed, bit1 closed, bit2 has END), `0`. Oldest first.
-- READ streams the outing's blocks from `fromChunk`, in chunkIndex order, skipping overwritten chunks, on Data as frames `[chunkIndex u32][offset u16][bytes]`: each frame carries the next block bytes from `offset`, as many as the link allows (ATT MTU − 3 − 6, at most 238), so a block is 3 frames at MTU 247 and 3 at MTU 185 (176 + 176 + 160). The phone checks each block's tag and re-READs from the first bad chunk.
+- READ streams the outing's blocks from `fromChunk`, in chunkIndex order, skipping overwritten chunks, on Data as frames `[chunkIndex u32][offset u16][bytes]`: each frame carries the next block bytes from `offset`, as many as the link allows (ATT MTU − 3 − 6, at most 238), so a block is 3 frames at MTU 247 and 3 at MTU 185 (176 + 176 + 160). The phone checks each block's tag and re-READs from the first bad chunk; a chunk still bad after a few READs is skipped (the outing shows a gap).
 - LIST returns n = min(11, (ATT MTU − 3 − 5) / 20) entries per page: 11 at MTU 247, 8 at MTU 185.
 - CONFIRM of the outing being recorded is BAD_REQUEST; of an unknown outing NOT_FOUND; repeating it is OK.
 - CLAIM: the Tag makes a fresh X25519 secret per CLAIM_BEGIN (kept in RAM for the session). CLAIM_KEYS sealed = ChaChaPoly(`K_claim`, nonce 12 × `0x00`, AAD ASCII `tagvaa claim`, pt = dataKey ‖ adminKey ‖ keyGen u32).
 - REKEY sealed = ChaChaPoly(`K_rekey` of the current adminKey, the given nonce, AAD = current keyGen u32, pt = newDataKey ‖ newAdminKey ‖ newKeyGen u32). Accepted only if it opens and newKeyGen > keyGen (else STALE_KEYGEN), so any team phone can carry an admin's re-key.
 - RELEASE erases keys, blocks and meta: the Tag is unclaimed.
-- After CLAIM_KEYS, REKEY or RELEASE succeeds, an outing being recorded ends with reason 4.
+- After CLAIM_KEYS or REKEY succeeds, an outing being recorded ends with reason 4; after RELEASE it is dropped unwritten (the store is erased). All three clear the session's auth.
+- CLAIM_KEYS and RELEASE erase the store before they answer: up to ~15 s on a Tag whose block region still holds another firmware, well under a second when it is blank. Wait 30 s or more for the response.
 
 ## Test vectors (computed with CryptoKit, 2026-12-06)
 
@@ -125,9 +126,14 @@ Requests are written to Control as `[op][payload]`; every request gets one indic
 ## How the app should use it
 
 **Connecting.** Scan for the sync service UUID (iOS finds it in the background). Subscribe to
-Control indications and Data notifications. Only one sync session at a time: a write from a
-second phone ends the first phone's session. Frames and LIST pages follow the link's MTU, so
+Control indications and Data notifications. Frames and LIST pages follow the link's MTU, so
 nothing depends on the MTU iOS picks.
+
+**One phone at a time.** While a phone's session is active (a request or a Data frame in the
+last 15 s), other phones' requests get BUSY (8): try again later. After 15 s of quiet, the next
+phone's request starts a new session (the old phone's auth is gone). The Tag disconnects a link
+that does nothing for 30 s unless it listens to the cadence or the text stream, so phones never
+keep the head unit from connecting: connect again for the next sync.
 
 **Sync (any team phone, data key):**
 
@@ -149,7 +155,7 @@ nothing depends on the MTU iOS picks.
    happening to outings the service does not have.
 
 The outing being recorded (not closed) can be READ for a live view but not confirmed. A second
-READ while one is running gets BUSY; disconnecting cancels it.
+READ while one is running gets BUSY; HELLO or disconnecting cancels it.
 
 **Claim (a new Tag, by an admin):** HELLO shows `claimed` 0. Make an X25519 key pair, send
 CLAIM_BEGIN with the public key, get the Tag's public key, derive `K_claim`, and send
@@ -187,4 +193,4 @@ bootloader only with USB connected.
 
 `k.json` holds the team's keys in clear: keep it private. Tests:
 `.venv/bin/python -m unittest scripts/test_tag_sync.py` (the vectors above, a chunk from the C++
-encoder, and the whole client against the firmware's sync engine in `test/host/tag_sim.cpp`).
+encoder, and the whole client against the firmware's sync port and engine in `test/host/tag_sim.cpp`).

@@ -27,6 +27,7 @@
 #include <record_log.h>
 #include <stroke_detector.h>
 #include <sync_engine.h>
+#include <sync_port.h>
 #include <tag_factory_id.h>
 #include <track_codec.h>
 #include <usb_power.h>
@@ -55,7 +56,6 @@ constexpr uint8_t LOW_READINGS = 3;
 constexpr uint32_t KEYS_START = 0x6C000, META_START = 0x6E000, BLOCKS_START = 0x70000, BLOCKS_END = 0xED000;
 constexpr uint32_t FIX_FRESH_MS = 1500;
 constexpr uint16_t FW_VERSION = 0x0701;
-constexpr int SYNC_FRAMES_PER_LOOP = 8; // a READ in slices: the FIFO holds 320 ms
 
 // Sync service 5a1d0001-7c4e-4f0b-9b8e-74616776610a and its characteristics, LSB first.
 const uint8_t UUID_SYNC[16] = {0x0a, 0x61, 0x76, 0x67, 0x61, 0x74, 0x8e, 0x9b, 0x0b, 0x4f, 0x4e, 0x7c, 0x01, 0x00, 0x1d, 0x5a};
@@ -132,39 +132,49 @@ uint32_t pendingStartMs[2];
 uint8_t pendingN = 0;
 uint32_t trackUtc = 0;
 
-// Control writes, copied in the BLE task and handled in loop().
-struct ControlWrite {
-    uint16_t conn;
-    uint16_t len;
-    uint8_t data[244];
-};
-constexpr uint8_t CONTROL_QUEUE = 4;
-ControlWrite controlQueue[CONTROL_QUEUE];
-volatile uint8_t controlHead = 0, controlTail = 0;
-uint16_t sessionConn = BLE_CONN_HANDLE_INVALID;
-
-class BleSyncLink : public SyncLink
+// The sync service's radio side for SyncPort. Indications go straight to the SoftDevice: Bluefruit's
+// indicate() waits for the confirmation forever, and hangs loop() if the phone drops meanwhile.
+class BleRadio : public SyncRadio
 {
   public:
-    explicit BleSyncLink(uint16_t conn) : conn_(conn) {}
-    void indicate(const uint8_t *p, size_t n) override
+    Sent indicate(uint16_t conn, const uint8_t *p, size_t n) override
     {
-        if (syncControl.indicateEnabled(conn_)) syncControl.indicate(conn_, p, n);
+        if (!Bluefruit.connected(conn) || !syncControl.indicateEnabled(conn)) return GONE;
+        uint16_t len = (uint16_t)n;
+        ble_gatts_hvx_params_t hvx = {};
+        hvx.handle = syncControl.handles().value_handle;
+        hvx.type = BLE_GATT_HVX_INDICATION;
+        hvx.p_len = &len;
+        hvx.p_data = const_cast<uint8_t *>(p);
+        uint32_t err = sd_ble_gatts_hvx(conn, &hvx);
+        if (err == NRF_SUCCESS) return SENT;
+        return err == NRF_ERROR_BUSY || err == NRF_ERROR_RESOURCES ? BUSY : GONE;
     }
-    bool notifyData(const uint8_t *p, size_t n) override
+    bool notifyData(uint16_t conn, const uint8_t *p, size_t n) override
     {
-        return syncData.notifyEnabled(conn_) && syncData.notify(conn_, p, n);
+        return syncData.notifyEnabled(conn) && syncData.notify(conn, p, n);
     }
-    size_t maxPayload() const override
+    size_t maxPayload(uint16_t conn) const override
     {
-        BLEConnection *c = Bluefruit.Connection(conn_);
+        BLEConnection *c = Bluefruit.Connection(conn);
         size_t n = c ? c->getMtu() - 3 : 20;
         return n < 244 ? n : 244; // the characteristics' max length
     }
-
-  private:
-    uint16_t conn_;
+    bool connected(uint16_t conn) const override { return Bluefruit.connected(conn); }
+    bool keepConnection(uint16_t conn) const override
+    {
+        return cscMeasurement.notifyEnabled(conn) || bleuart.notifyEnabled(conn);
+    }
+    void disconnect(uint16_t conn) override
+    {
+        BLEConnection *c = Bluefruit.Connection(conn);
+        if (c) c->disconnect();
+    }
+    uint32_t nowMs() const override { return millis(); }
 };
+
+BleRadio bleRadio;
+SyncPort *port = nullptr;
 
 uint8_t batteryPercent(uint16_t mv)
 {
@@ -233,22 +243,13 @@ void onConnect(uint16_t conn_hdl)
 void onDisconnect(uint16_t conn_hdl, uint8_t reason)
 {
     if (conn_hdl < MAX_CONNECTIONS) streaming[conn_hdl] = false;
-    if (conn_hdl == sessionConn) {
-        engine->disconnected();
-        sessionConn = BLE_CONN_HANDLE_INVALID;
-    }
+    if (port) port->dropped(conn_hdl);
     usbPrintf("# BLE disconnected [%u], reason 0x%02X\n", conn_hdl, reason);
 }
 
 void onControlWrite(uint16_t conn_hdl, BLECharacteristic *, uint8_t *data, uint16_t len)
 {
-    uint8_t next = (controlHead + 1) % CONTROL_QUEUE;
-    if (next == controlTail || len == 0 || len > sizeof controlQueue[0].data) return; // full: the phone times out
-    ControlWrite &w = controlQueue[controlHead];
-    w.conn = conn_hdl;
-    w.len = len;
-    memcpy(w.data, data, len);
-    controlHead = next;
+    if (port) port->post(conn_hdl, data, len); // dropped when full: the phone times out
 }
 
 // A single notify is cut at the characteristic's 247 bytes: send longer text in pieces.
@@ -530,26 +531,6 @@ void everySecond(uint32_t now)
     }
 }
 
-void handleSync()
-{
-    while (controlTail != controlHead) {
-        ControlWrite &w = controlQueue[controlTail];
-        if (w.conn != sessionConn) { // one session: a new phone starts over
-            engine->disconnected();
-            sessionConn = w.conn;
-        }
-        BleSyncLink link(w.conn);
-        BudgetLink budget(link, SYNC_FRAMES_PER_LOOP);
-        engine->command(w.data, w.len, budget);
-        controlTail = (controlTail + 1) % CONTROL_QUEUE;
-    }
-    if (sessionConn != BLE_CONN_HANDLE_INVALID) {
-        BleSyncLink link(sessionConn);
-        BudgetLink budget(link, SYNC_FRAMES_PER_LOOP);
-        engine->pump(budget);
-    }
-}
-
 void setup()
 {
     pinMode(LED_GREEN, OUTPUT);
@@ -574,6 +555,8 @@ void setup()
     tag_factory_id(factoryId);
     static SyncEngine syncEngine(keyStore, store, rng, factoryId, FW_VERSION);
     engine = &syncEngine;
+    static SyncPort syncPort(syncEngine, bleRadio);
+    port = &syncPort;
     Serial.printf("# radio %s (asleep, LoRa off)\n", radioBegin() ? "ok" : "FAILED");
     gnssBegin();
 
@@ -586,6 +569,7 @@ void setup()
     printStatus();
 
     loopAliveMs = millis();
+    flashIo.aliveMs = &loopAliveMs;
     loopGuard.begin(5000, loopGuardCheck);
     loopGuard.start();
 }
@@ -673,7 +657,7 @@ void loop()
         everySecond(now);
     }
 
-    handleSync();
+    port->poll();
 
     static uint32_t lastCsc = 0;
     if (now - lastCsc >= CSC_EVERY_MS) {
@@ -698,6 +682,6 @@ void loop()
         digitalWrite(LED_GREEN, !LED_STATE_ON);
         ledOffAt = 0;
     }
-    bool active = ctrl.mode() == Mode::Paddling || gnssAwake() || sessionConn != BLE_CONN_HANDLE_INVALID;
+    bool active = ctrl.mode() == Mode::Paddling || gnssAwake() || port->busy();
     delayPolling(active ? POLL_ACTIVE_MS : POLL_IDLE_MS);
 }

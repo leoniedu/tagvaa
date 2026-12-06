@@ -49,7 +49,7 @@ void KeyStore::begin() {
     }
     if (!claimed_ && used[0] == 0 && used[1] > 0) page_ = 1; // only torn entries in B
     next_ = used[page_];
-    memset(e, 0, sizeof e);
+    wipe(e, sizeof e);
 }
 
 bool KeyStore::set(const TeamKeys &k) {
@@ -60,7 +60,7 @@ bool KeyStore::set(const TeamKeys &k) {
         next_ = 0;
     }
     uint8_t e[ENTRY];
-    memset(e, 0, sizeof e);
+    wipe(e, sizeof e);
     e[0] = TYPE;
     e[1] = VERSION;
     put32(e + 4, k.keyGen);
@@ -70,7 +70,7 @@ bool KeyStore::set(const TeamKeys &k) {
     sha512Check16(e + 112, e, 112);
     uint32_t a = addr(page_, next_++);
     bool ok = io_.write(a + 4, e + 4, ENTRY - 4) && io_.write(a, e, 4);
-    memset(e, 0, sizeof e);
+    wipe(e, sizeof e);
     if (!ok) return false;
     seq_++;
     keys_ = k;
