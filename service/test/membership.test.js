@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { addMember, enc, makeService, makeTeam } from "./fakes.js"
+import { addMember, enc, makeBlocks, makeService, makeTeam } from "./fakes.js"
 
 const remove = (svc, t, who, user) => svc.call("DELETE", `/v1/teams/${t.team}/members/${user}`, { token: who.token })
 const members = (svc, t, who) => svc.call("GET", `/v1/teams/${t.team}/members`, { token: who.token })
@@ -8,8 +8,8 @@ const count = (svc, sql, ...v) => svc.env.DB.prepare(sql).bind(...v).first("n")
 
 function seedOuting(svc, team, uploadedBy) {
   svc.env.DB.prepare(
-    `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq)
-     VALUES (?, '0000000000000001', '665544332211', 1, 512, 0, ?, 1)`,
+    `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq, r2_key)
+     VALUES (?, '0000000000000001', '665544332211', 1, 512, 0, ?, 1, 'x')`,
   )
     .bind(team, uploadedBy)
     .run()
@@ -26,11 +26,16 @@ test("removed member is refused at once", async () => {
   const svc = makeService()
   const t = await makeTeam(svc)
   const m = await addMember(svc, t, "m")
-  expect((await members(svc, t, m)).status).toBe(200)
+  const outing = `/v1/teams/${t.team}/outings/00000000b2000001`
+  const body = makeBlocks("00000000b2000001", 1)
+  expect((await svc.call("PUT", `${outing}?tag=665544332211`, { token: m.token, body })).status).toBe(200)
+  expect((await svc.call("GET", outing, { token: m.token })).status).toBe(200)
   expect((await remove(svc, t, t.admin, m.user)).json).toEqual({ ok: true })
   const r = await members(svc, t, m)
   expect(r.status).toBe(403)
   expect(r.json).toEqual({ error: "forbidden" })
+  expect((await svc.call("GET", outing, { token: m.token })).status).toBe(403)
+  expect((await svc.call("PUT", `${outing}?tag=665544332211`, { token: m.token, body: makeBlocks("00000000b2000001", 2) })).status).toBe(403)
   expect(await teamsOf(svc, m)).toEqual([])
 })
 
@@ -147,12 +152,43 @@ test("account deletion", async () => {
 
   const own = (await svc.call("POST", "/v1/teams", { token: m.token, json: { name: enc("Solo"), memberName: enc("m") } })).json.team
   seedOuting(svc, t.team, m.user)
+  const asked = await makeTeam(svc)
+  const { code } = (await svc.call("POST", `/v1/teams/${asked.team}/invites`, { token: asked.admin.token, json: { role: "member" } })).json
+  await svc.call("POST", "/v1/join", { token: m.token, json: { code, memberName: enc("m") } })
+  expect(await count(svc, "SELECT COUNT(*) AS n FROM requests WHERE user_id = ?", m.user)).toBe(1)
   expect((await svc.call("DELETE", "/v1/account", { token: m.token })).json).toEqual({ ok: true })
   expect((await svc.call("GET", "/v1/teams", { token: m.token })).status).toBe(401)
   expect(await count(svc, "SELECT COUNT(*) AS n FROM users WHERE id = ?", m.user)).toBe(0)
   expect(await count(svc, "SELECT COUNT(*) AS n FROM members WHERE user_id = ?", m.user)).toBe(0)
   expect(await count(svc, "SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", m.user)).toBe(0)
+  expect(await count(svc, "SELECT COUNT(*) AS n FROM requests WHERE user_id = ?", m.user)).toBe(0)
   expect(await teamRows(svc, own)).toBe(0)
   expect(await count(svc, "SELECT COUNT(*) AS n FROM outings WHERE uploaded_by = ?", m.user)).toBe(1)
   expect((await members(svc, t, t.admin)).json.members.length).toBe(1)
+})
+
+test("two admins removing each other at once delete the team", async () => {
+  const svc = makeService()
+  const t = await makeTeam(svc)
+  const other = await addMember(svc, t, "other", "admin")
+  svc.env.DB.beforeBatch = async () => {
+    expect((await remove(svc, t, other, t.admin.user)).status).toBe(200)
+  }
+  expect((await remove(svc, t, t.admin, other.user)).status).toBe(200)
+  expect(await teamRows(svc, t.team)).toBe(0)
+})
+
+test("an admin deleting their account as the other admin leaves keeps the team an admin", async () => {
+  const svc = makeService()
+  const t = await makeTeam(svc)
+  const other = await addMember(svc, t, "other", "admin")
+  await addMember(svc, t, "m")
+  svc.env.DB.beforeBatch = async () => {
+    expect((await remove(svc, t, other, other.user)).status).toBe(200)
+  }
+  const r = await svc.call("DELETE", "/v1/account", { token: t.admin.token })
+  expect(r.status).toBe(409)
+  expect(r.json).toEqual({ error: "last_admin" })
+  expect(await count(svc, "SELECT COUNT(*) AS n FROM members WHERE team_id = ? AND role = 'admin'", t.team)).toBe(1)
+  expect((await members(svc, t, t.admin)).status).toBe(200)
 })

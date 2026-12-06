@@ -1,4 +1,4 @@
-import { HttpError, checkBlob, json, readJson } from "./http.js"
+import { HttpError, checkBlob, json, randomToken, readJson } from "./http.js"
 import { BLOCK, LIST_PAGE, OUTING_BLOCKS_MAX, SUMMARY_MAX, TEAM_BYTES_MAX } from "./limits.js"
 import { requireAdmin, requireMember } from "./teams.js"
 
@@ -7,14 +7,12 @@ const notFound = () => new HttpError(404, "not_found")
 const tooLarge = () => new HttpError(413, "too_large")
 const BLOCK_TYPE = 0xa7
 
-const r2Key = (team, outing) => `outings/${team}/${outing}`
-
 // Every write to an outing row runs after this, in the same batch, and takes the new number as its seq.
 const bump = (db, team) => db.prepare("UPDATE teams SET change_seq = change_seq + 1 WHERE id = ?1").bind(team)
 const SEQ = "(SELECT change_seq FROM teams WHERE id = ?1)"
 
 const rowOf = (db, team, outing) =>
-  db.prepare("SELECT blocks, deleted FROM outings WHERE team_id = ? AND outing_id = ?").bind(team, outing).first()
+  db.prepare("SELECT blocks, deleted, r2_key FROM outings WHERE team_id = ? AND outing_id = ?").bind(team, outing).first()
 
 // The outingId of a block as tag_sync.py prints it: the u64 at bytes 12-19 (little-endian), 16 hex digits.
 function outingIdOf(block) {
@@ -55,27 +53,40 @@ export async function upload(ctx) {
     .first("n")
   if (used + body.length > TEAM_BYTES_MAX) throw tooLarge()
 
-  await ctx.env.OUTINGS.put(r2Key(team, outing), body)
-  const [, write] = await db.batch([
-    bump(db, team),
-    db
-      .prepare(
-        `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ${SEQ})
-         ON CONFLICT (team_id, outing_id) DO UPDATE SET tag_id = excluded.tag_id, blocks = excluded.blocks,
-           bytes = excluded.bytes, uploaded_at = excluded.uploaded_at, uploaded_by = excluded.uploaded_by, seq = excluded.seq
-         WHERE outings.deleted = 0 AND outings.blocks < excluded.blocks`,
-      )
-      .bind(team, outing, tag, blocks, body.length, ctx.deps.now(), ctx.user.id),
-  ])
-  if (write.meta.changes === 1) return json(200, { blocks })
-
-  // Another request changed the row since it was read.
-  const now = await rowOf(db, team, outing)
-  if (now.deleted) {
-    await ctx.env.OUTINGS.delete(r2Key(team, outing))
-    return json(200, { blocks: 0, deleted: true })
+  // Each upload has its own object, so a slower upload can never overwrite the one the row names.
+  const key = `outings/${team}/${outing}/${randomToken(9)}`
+  await ctx.env.OUTINGS.put(key, body)
+  let replaced, write
+  try {
+    ;[replaced, , write] = await db.batch([
+      db.prepare("SELECT r2_key FROM outings WHERE team_id = ?1 AND outing_id = ?2").bind(team, outing),
+      bump(db, team),
+      db
+        .prepare(
+          `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq, r2_key)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ${SEQ}, ?8)
+           ON CONFLICT (team_id, outing_id) DO UPDATE SET tag_id = excluded.tag_id, blocks = excluded.blocks,
+             bytes = excluded.bytes, uploaded_at = excluded.uploaded_at, uploaded_by = excluded.uploaded_by,
+             seq = excluded.seq, r2_key = excluded.r2_key
+           WHERE outings.deleted = 0 AND outings.blocks < excluded.blocks`,
+        )
+        .bind(team, outing, tag, blocks, body.length, ctx.deps.now(), ctx.user.id, key),
+    ])
+  } catch (e) {
+    // D1 failed, or the team was deleted meanwhile (no change_seq for the row): keep nothing.
+    await ctx.env.OUTINGS.delete(key)
+    throw e
   }
+  if (write.meta.changes === 1) {
+    if (replaced.results.length) await ctx.env.OUTINGS.delete(replaced.results[0].r2_key)
+    return json(200, { blocks })
+  }
+
+  // Another request changed the row since it was read: a delete or a larger upload.
+  await ctx.env.OUTINGS.delete(key)
+  const now = await rowOf(db, team, outing)
+  if (!now) throw notFound()
+  if (now.deleted) return json(200, { blocks: 0, deleted: true })
   return json(200, { blocks: now.blocks })
 }
 
@@ -84,7 +95,7 @@ export async function download(ctx) {
   const { team, outing } = ctx.params
   const row = await rowOf(ctx.env.DB, team, outing)
   if (!row || row.deleted) throw notFound()
-  const obj = await ctx.env.OUTINGS.get(r2Key(team, outing))
+  const obj = await ctx.env.OUTINGS.get(row.r2_key)
   if (!obj) throw notFound()
   return new Response(await obj.arrayBuffer(), { headers: { "content-type": "application/octet-stream" } })
 }
@@ -96,14 +107,20 @@ export async function removeOuting(ctx) {
   const db = ctx.env.DB
   const row = await rowOf(db, team, outing)
   if (!row) throw notFound()
-  if (row.deleted) return json(200, { ok: true })
-  await ctx.env.OUTINGS.delete(r2Key(team, outing))
-  await db.batch([
-    bump(db, team),
-    db
-      .prepare(`UPDATE outings SET deleted = 1, blocks = 0, bytes = 0, summary = NULL, seq = ${SEQ} WHERE team_id = ?1 AND outing_id = ?2`)
-      .bind(team, outing),
-  ])
+  if (!row.deleted)
+    await db.batch([
+      bump(db, team),
+      db
+        .prepare(
+          `UPDATE outings SET deleted = 1, blocks = 0, bytes = 0, summary = NULL, seq = ${SEQ}
+            WHERE team_id = ?1 AND outing_id = ?2 AND deleted = 0`,
+        )
+        .bind(team, outing),
+    ])
+  // Marked first: no upload can change r2_key now, so this removes the bytes even if one raced the mark.
+  // Done again on a repeated delete, in case it failed before.
+  const marked = await rowOf(db, team, outing)
+  if (marked) await ctx.env.OUTINGS.delete(marked.r2_key)
   return json(200, { ok: true })
 }
 

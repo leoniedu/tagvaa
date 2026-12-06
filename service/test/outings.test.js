@@ -6,15 +6,19 @@ import { addMember, enc, makeBlocks, makeService, makeTeam } from "./fakes.js"
 const TAG = "665544332211"
 const OUT = "00000000b2000001"
 const hex = i => i.toString(16).padStart(16, "0")
-const key = (t, outing = OUT) => `outings/${t.team}/${outing}`
 const upload = (svc, t, who, body, outing = OUT, query = `?tag=${TAG}`) =>
   svc.call("PUT", `/v1/teams/${t.team}/outings/${outing}${query}`, { token: who.token, body })
 const list = async (svc, t, who, since) =>
   (await svc.call("GET", `/v1/teams/${t.team}/outings${since === undefined ? "" : `?since=${since}`}`, { token: who.token })).json
+// The one R2 object holding the outing (null if none).
 const stored = async (svc, t, outing = OUT) => {
-  const obj = await svc.env.OUTINGS.get(key(t, outing))
-  return obj && new Uint8Array(await obj.arrayBuffer())
+  const keys = svc.env.OUTINGS.keys().filter(k => k.startsWith(`outings/${t.team}/${outing}`))
+  expect(keys.length).toBeLessThanOrEqual(1)
+  if (!keys.length) return null
+  return new Uint8Array(await (await svc.env.OUTINGS.get(keys[0])).arrayBuffer())
 }
+const download = async (svc, t, who, outing = OUT) =>
+  (await svc.call("GET", `/v1/teams/${t.team}/outings/${outing}`, { token: who.token })).bytes
 const summary = (svc, t, who, s, outing = OUT) =>
   svc.call("PUT", `/v1/teams/${t.team}/outings/${outing}/summary`, { token: who.token, json: { summary: s } })
 const remove = (svc, t, who, outing = OUT) => svc.call("DELETE", `/v1/teams/${t.team}/outings/${outing}`, { token: who.token })
@@ -199,8 +203,8 @@ test("changes page without gaps", async () => {
 test("the team's storage is capped", async () => {
   const { svc, t, m } = await crew()
   svc.env.DB.prepare(
-    `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq)
-     VALUES (?, '00000000000000aa', ?, 1, ?, 0, ?, 0)`,
+    `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq, r2_key)
+     VALUES (?, '00000000000000aa', ?, 1, ?, 0, ?, 0, 'x')`,
   )
     .bind(t.team, TAG, TEAM_BYTES_MAX - 100, m.user)
     .run()
@@ -208,4 +212,64 @@ test("the team's storage is capped", async () => {
   expect(r.status).toBe(413)
   expect(r.json).toEqual({ error: "too_large" })
   expect(svc.env.OUTINGS.keys()).toEqual([])
+})
+
+test("a smaller upload racing a larger one leaves the larger stored", async () => {
+  const { svc, t, m } = await crew()
+  const three = makeBlocks(OUT, 3)
+  svc.env.OUTINGS.beforePut = async () => {
+    expect((await upload(svc, t, t.admin, three)).json).toEqual({ blocks: 3 })
+  }
+  expect((await upload(svc, t, m, makeBlocks(OUT, 2))).json).toEqual({ blocks: 3 })
+  expect(await stored(svc, t)).toEqual(three)
+  expect(await download(svc, t, m)).toEqual(three)
+})
+
+test("a replaced upload leaves one object", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, m, makeBlocks(OUT, 2))
+  const three = makeBlocks(OUT, 3)
+  await upload(svc, t, m, three)
+  expect(svc.env.OUTINGS.keys().length).toBe(1)
+  expect(await download(svc, t, m)).toEqual(three)
+})
+
+test("a delete racing a larger re-upload leaves nothing in R2", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, m, makeBlocks(OUT, 2))
+  svc.env.DB.beforeBatch = async () => {
+    expect((await upload(svc, t, m, makeBlocks(OUT, 3))).json).toEqual({ blocks: 3 })
+  }
+  expect((await remove(svc, t, t.admin)).json).toEqual({ ok: true })
+  expect(svc.env.OUTINGS.keys()).toEqual([])
+  expect((await list(svc, t, m)).deleted).toEqual([OUT])
+})
+
+test("deleting a deleted outing again removes any bytes left", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, m, makeBlocks(OUT, 2))
+  await remove(svc, t, t.admin)
+  const { r2_key } = svc.env.DB.prepare("SELECT r2_key FROM outings").first()
+  await svc.env.OUTINGS.put(r2_key, new Uint8Array(512))
+  expect((await remove(svc, t, t.admin)).json).toEqual({ ok: true })
+  expect(svc.env.OUTINGS.keys()).toEqual([])
+})
+
+test("an upload racing team deletion leaves nothing", async () => {
+  const { svc, t, m } = await crew()
+  svc.env.OUTINGS.beforePut = async () => {
+    expect((await svc.call("DELETE", `/v1/teams/${t.team}`, { token: t.admin.token })).status).toBe(200)
+  }
+  expect((await upload(svc, t, m, makeBlocks(OUT, 2))).status).not.toBe(200)
+  expect(svc.env.OUTINGS.keys()).toEqual([])
+})
+
+test("an upload landing during team deletion is swept", async () => {
+  const { svc, t, m } = await crew()
+  svc.env.DB.beforeBatch = async () => {
+    expect((await upload(svc, t, m, makeBlocks(OUT, 2))).status).toBe(200)
+  }
+  expect((await svc.call("DELETE", `/v1/teams/${t.team}`, { token: t.admin.token })).status).toBe(200)
+  expect(svc.env.OUTINGS.keys()).toEqual([])
+  expect(svc.env.DB.prepare("SELECT COUNT(*) AS n FROM outings").first("n")).toBe(0)
 })

@@ -6,7 +6,7 @@ import { handle } from "../src/worker.js"
 const MIGRATIONS = new URL("../migrations/", import.meta.url)
 const WRITES = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i
 
-// D1 over bun:sqlite, with every migration applied. Methods answer synchronously; the Worker awaits them.
+// D1 over bun:sqlite, with every migration applied. Statements answer synchronously; the Worker awaits them.
 export function fakeD1() {
   const db = new Database(":memory:")
   for (const f of readdirSync(MIGRATIONS).filter(f => f.endsWith(".sql")).sort())
@@ -28,10 +28,20 @@ export function fakeD1() {
     all: () => exec(sql, values),
     run: () => exec(sql, values),
   })
-  return {
+  // beforeBatch runs once, just before the next batch, to let a test land another request there.
+  const d1 = {
+    beforeBatch: null,
     prepare: sql => statement(sql),
-    batch: statements => db.transaction(() => statements.map(s => exec(s.sql, s.values)))(),
+    async batch(statements) {
+      if (d1.beforeBatch) {
+        const hook = d1.beforeBatch
+        d1.beforeBatch = null
+        await hook()
+      }
+      return db.transaction(() => statements.map(s => exec(s.sql, s.values)))()
+    },
   }
+  return d1
 }
 
 const RSA = { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }

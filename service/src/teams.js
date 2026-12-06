@@ -143,8 +143,7 @@ export async function decideRequest(ctx) {
   return json(200, { status: "approved" })
 }
 
-// Every R2 object of the team's outings, then every D1 row of the team.
-export async function deleteTeamData(env, team) {
+async function deleteOutingObjects(env, team) {
   const prefix = `outings/${team}/`
   let cursor
   do {
@@ -152,6 +151,13 @@ export async function deleteTeamData(env, team) {
     if (page.objects.length) await env.OUTINGS.delete(page.objects.map(o => o.key))
     cursor = page.truncated ? page.cursor : undefined
   } while (cursor)
+}
+
+// Every R2 object of the team's outings and every D1 row of the team. The objects go before the rows, so
+// a failure leaves the team whole to delete again, and after them, for an upload that landed in between
+// (one landing later finds no team row and removes its own object).
+export async function deleteTeamData(env, team) {
+  await deleteOutingObjects(env, team)
   const db = env.DB
   await db.batch([
     ...["outings", "tags", "records", "invites", "requests", "members"].map(t =>
@@ -159,6 +165,7 @@ export async function deleteTeamData(env, team) {
     ),
     db.prepare("DELETE FROM teams WHERE id = ?").bind(team),
   ])
+  await deleteOutingObjects(env, team)
 }
 
 // Whether removing this user would leave the team's other members without an admin.
@@ -188,6 +195,9 @@ export async function removeMember(ctx) {
       .bind(team, user),
   ])
   if (removed.meta.changes === 0) throw new HttpError(409, "last_admin")
+  // The others may have left at the same moment.
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM members WHERE team_id = ?").bind(team).first("n")) === 0)
+    await deleteTeamData(ctx.env, team)
   return json(200, { ok: true })
 }
 
@@ -219,19 +229,25 @@ export async function removeTeam(ctx) {
 export async function deleteAccount(ctx) {
   const db = ctx.env.DB
   const user = ctx.user.id
-  const { results } = await db
-    .prepare(
-      `SELECT m.team_id AS team, m.role,
-              (SELECT COUNT(*) FROM members WHERE team_id = m.team_id AND role = 'admin') AS admins,
-              (SELECT COUNT(*) FROM members WHERE team_id = m.team_id) AS n
-         FROM members m WHERE m.user_id = ?`,
-    )
-    .bind(user)
-    .all()
-  if (results.some(r => r.role === "admin" && r.admins === 1 && r.n > 1)) throw new HttpError(409, "last_admin")
-  for (const r of results) if (r.n === 1) await deleteTeamData(ctx.env, r.team)
+  const teams = (await db.prepare("SELECT team_id FROM members WHERE user_id = ?").bind(user).all()).results
+  // One statement: every membership goes, or none if the user is the last admin of a team with others.
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM members WHERE user_id = ?1 AND NOT EXISTS (
+           SELECT 1 FROM members m WHERE m.user_id = ?1 AND m.role = 'admin'
+              AND (SELECT COUNT(*) FROM members WHERE team_id = m.team_id AND role = 'admin') = 1
+              AND (SELECT COUNT(*) FROM members WHERE team_id = m.team_id) > 1)`,
+      )
+      .bind(user),
+  ])
+  if ((await db.prepare("SELECT COUNT(*) AS n FROM members WHERE user_id = ?").bind(user).first("n")) > 0)
+    throw new HttpError(409, "last_admin")
+  for (const { team_id } of teams)
+    if ((await db.prepare("SELECT COUNT(*) AS n FROM members WHERE team_id = ?").bind(team_id).first("n")) === 0)
+      await deleteTeamData(ctx.env, team_id)
   await db.batch(
-    ["sessions", "members", "requests"]
+    ["sessions", "requests"]
       .map(t => db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user))
       .concat(db.prepare("DELETE FROM users WHERE id = ?").bind(user)),
   )

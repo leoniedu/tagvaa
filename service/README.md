@@ -9,7 +9,9 @@ Every route: the API table in the
 
 Plain JavaScript modules, no dependencies. D1 holds accounts, teams and the
 small encrypted records (schema in `migrations/`); R2 holds each outing's
-sealed blocks at `outings/<team>/<outing>`.
+sealed blocks at `outings/<team>/<outing>/<upload id>`, one object per stored
+upload, and the outing's D1 row names the current one (so a slower, smaller
+upload can never overwrite a larger one).
 
 ## Test
 
