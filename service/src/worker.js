@@ -1,5 +1,6 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
+import { download, listOutings, putSummary, removeOuting, upload } from "./outings.js"
 import { getRecord, putRecord } from "./records.js"
 import { listTags, putRekey, registerTag, releaseTag, seen } from "./tags.js"
 import {
@@ -51,6 +52,11 @@ export const ROUTES = [
   route("DELETE", "/v1/teams/:team/tags/:tag", releaseTag),
   route("PUT", "/v1/teams/:team/tags/:tag/rekey", putRekey),
   route("POST", "/v1/teams/:team/tags/:tag/seen", seen),
+  route("GET", "/v1/teams/:team/outings", listOutings),
+  route("PUT", "/v1/teams/:team/outings/:outing", upload),
+  route("GET", "/v1/teams/:team/outings/:outing", download),
+  route("DELETE", "/v1/teams/:team/outings/:outing", removeOuting),
+  route("PUT", "/v1/teams/:team/outings/:outing/summary", putSummary),
 ]
 
 export async function handle(request, env, deps) {

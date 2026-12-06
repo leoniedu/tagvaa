@@ -80,13 +80,19 @@ export function makeApple(bundleId, now = () => 1_765_000_000_000) {
   return apple
 }
 
-// R2 as a Map. failPuts = true makes put throw, as a failed write would.
+// R2 as a Map. failPuts = true makes put throw, as a failed write would; beforePut runs just before a put stores.
 export function fakeR2(pageSize = 1000) {
   const objects = new Map()
   return {
     failPuts: false,
+    beforePut: null,
     async put(key, value) {
       if (this.failPuts) throw new Error("R2 put failed")
+      if (this.beforePut) {
+        const hook = this.beforePut
+        this.beforePut = null
+        await hook(key)
+      }
       const bytes = new Uint8Array(await new Response(value).arrayBuffer())
       objects.set(key, bytes)
       return { key, size: bytes.length }
@@ -157,4 +163,20 @@ export async function addMember(svc, t, sub, role = "member") {
   const r = await svc.call("POST", `/v1/teams/${t.team}/requests/${who.user}`, { token: t.admin.token, json: { approve: true } })
   if (r.status !== 200) throw new Error(`approve failed: ${r.status}`)
   return who
+}
+
+// n sealed-looking blocks of one outing: type 0xA7, version 1, the outingId (16 hex digits) little-endian
+// at bytes 12-19, the chunk index at 20-23, filler after.
+export function makeBlocks(outing, n) {
+  const out = new Uint8Array(n * 512)
+  const id = BigInt(`0x${outing}`)
+  for (let c = 0; c < n; c++) {
+    const b = out.subarray(c * 512, (c + 1) * 512)
+    b.fill((c * 7 + 3) & 0xff)
+    b[0] = 0xa7
+    b[1] = 1
+    for (let i = 0; i < 8; i++) b[12 + i] = Number((id >> BigInt(8 * i)) & 0xffn)
+    for (let i = 0; i < 4; i++) b[20 + i] = (c >> (8 * i)) & 0xff
+  }
+  return out
 }

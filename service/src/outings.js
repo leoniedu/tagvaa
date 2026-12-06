@@ -1,0 +1,157 @@
+import { HttpError, checkBlob, json, readJson } from "./http.js"
+import { BLOCK, LIST_PAGE, OUTING_BLOCKS_MAX, SUMMARY_MAX, TEAM_BYTES_MAX } from "./limits.js"
+import { requireAdmin, requireMember } from "./teams.js"
+
+const badRequest = () => new HttpError(400, "bad_request")
+const notFound = () => new HttpError(404, "not_found")
+const tooLarge = () => new HttpError(413, "too_large")
+const BLOCK_TYPE = 0xa7
+
+const r2Key = (team, outing) => `outings/${team}/${outing}`
+
+// Every write to an outing row runs after this, in the same batch, and takes the new number as its seq.
+const bump = (db, team) => db.prepare("UPDATE teams SET change_seq = change_seq + 1 WHERE id = ?1").bind(team)
+const SEQ = "(SELECT change_seq FROM teams WHERE id = ?1)"
+
+const rowOf = (db, team, outing) =>
+  db.prepare("SELECT blocks, deleted FROM outings WHERE team_id = ? AND outing_id = ?").bind(team, outing).first()
+
+// The outingId of a block as tag_sync.py prints it: the u64 at bytes 12-19 (little-endian), 16 hex digits.
+function outingIdOf(block) {
+  let s = ""
+  for (let i = 19; i >= 12; i--) s += block[i].toString(16).padStart(2, "0")
+  return s
+}
+
+async function readBlocks(request, outing) {
+  const max = BLOCK * OUTING_BLOCKS_MAX
+  if (Number(request.headers.get("content-length")) > max) throw tooLarge()
+  const body = new Uint8Array(await request.arrayBuffer())
+  if (body.length === 0 || body.length % BLOCK !== 0) throw badRequest()
+  if (body.length > max) throw tooLarge()
+  for (let at = 0; at < body.length; at += BLOCK) {
+    const block = body.subarray(at, at + BLOCK)
+    if (block[0] !== BLOCK_TYPE || outingIdOf(block) !== outing) throw badRequest()
+  }
+  return body
+}
+
+// Stored only if new or larger than what is stored; a deleted outing stays deleted. Answered only once
+// R2 and D1 both have it, so the phone may then confirm to the Tag.
+export async function upload(ctx) {
+  await requireMember(ctx)
+  const { team, outing } = ctx.params
+  const tag = ctx.url.searchParams.get("tag")
+  if (!tag || !/^[0-9a-f]{12}$/.test(tag)) throw badRequest()
+  const body = await readBlocks(ctx.request, outing)
+  const blocks = body.length / BLOCK
+  const db = ctx.env.DB
+  const existing = await rowOf(db, team, outing)
+  if (existing && existing.deleted) return json(200, { blocks: 0, deleted: true })
+  if (existing && existing.blocks >= blocks) return json(200, { blocks: existing.blocks })
+  const used = await db
+    .prepare("SELECT COALESCE(SUM(bytes), 0) AS n FROM outings WHERE team_id = ? AND deleted = 0 AND outing_id != ?")
+    .bind(team, outing)
+    .first("n")
+  if (used + body.length > TEAM_BYTES_MAX) throw tooLarge()
+
+  await ctx.env.OUTINGS.put(r2Key(team, outing), body)
+  const [, write] = await db.batch([
+    bump(db, team),
+    db
+      .prepare(
+        `INSERT INTO outings (team_id, outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, seq)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ${SEQ})
+         ON CONFLICT (team_id, outing_id) DO UPDATE SET tag_id = excluded.tag_id, blocks = excluded.blocks,
+           bytes = excluded.bytes, uploaded_at = excluded.uploaded_at, uploaded_by = excluded.uploaded_by, seq = excluded.seq
+         WHERE outings.deleted = 0 AND outings.blocks < excluded.blocks`,
+      )
+      .bind(team, outing, tag, blocks, body.length, ctx.deps.now(), ctx.user.id),
+  ])
+  if (write.meta.changes === 1) return json(200, { blocks })
+
+  // Another request changed the row since it was read.
+  const now = await rowOf(db, team, outing)
+  if (now.deleted) {
+    await ctx.env.OUTINGS.delete(r2Key(team, outing))
+    return json(200, { blocks: 0, deleted: true })
+  }
+  return json(200, { blocks: now.blocks })
+}
+
+export async function download(ctx) {
+  await requireMember(ctx)
+  const { team, outing } = ctx.params
+  const row = await rowOf(ctx.env.DB, team, outing)
+  if (!row || row.deleted) throw notFound()
+  const obj = await ctx.env.OUTINGS.get(r2Key(team, outing))
+  if (!obj) throw notFound()
+  return new Response(await obj.arrayBuffer(), { headers: { "content-type": "application/octet-stream" } })
+}
+
+// The row stays, marked deleted, so phones learn of it from the changes.
+export async function removeOuting(ctx) {
+  await requireAdmin(ctx)
+  const { team, outing } = ctx.params
+  const db = ctx.env.DB
+  const row = await rowOf(db, team, outing)
+  if (!row) throw notFound()
+  if (row.deleted) return json(200, { ok: true })
+  await ctx.env.OUTINGS.delete(r2Key(team, outing))
+  await db.batch([
+    bump(db, team),
+    db
+      .prepare(`UPDATE outings SET deleted = 1, blocks = 0, bytes = 0, summary = NULL, seq = ${SEQ} WHERE team_id = ?1 AND outing_id = ?2`)
+      .bind(team, outing),
+  ])
+  return json(200, { ok: true })
+}
+
+export async function putSummary(ctx) {
+  await requireMember(ctx)
+  const { team, outing } = ctx.params
+  const { summary } = await readJson(ctx.request)
+  checkBlob(summary, SUMMARY_MAX)
+  const db = ctx.env.DB
+  const row = await rowOf(db, team, outing)
+  if (!row || row.deleted) throw notFound()
+  const [, write] = await db.batch([
+    bump(db, team),
+    db
+      .prepare(`UPDATE outings SET summary = ?3, seq = ${SEQ} WHERE team_id = ?1 AND outing_id = ?2 AND deleted = 0`)
+      .bind(team, outing, summary),
+  ])
+  if (write.meta.changes === 0) throw notFound()
+  return json(200, { ok: true })
+}
+
+// Outings added, changed or deleted after `since`, in change order, a page at a time.
+export async function listOutings(ctx) {
+  await requireMember(ctx)
+  const param = ctx.url.searchParams.get("since")
+  const since = param === null ? 0 : /^\d+$/.test(param) ? Number(param) : NaN
+  if (!Number.isSafeInteger(since)) throw badRequest()
+  const { results } = await ctx.env.DB.prepare(
+    `SELECT outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, summary, deleted, seq
+       FROM outings WHERE team_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
+  )
+    .bind(ctx.params.team, since, LIST_PAGE)
+    .all()
+  const outings = []
+  const deleted = []
+  for (const r of results) {
+    if (r.deleted) deleted.push(r.outing_id)
+    else
+      outings.push({
+        outing: r.outing_id,
+        tag: r.tag_id,
+        blocks: r.blocks,
+        bytes: r.bytes,
+        uploadedAt: r.uploaded_at,
+        uploadedBy: r.uploaded_by,
+        summary: r.summary,
+      })
+  }
+  const seq = results.length ? results[results.length - 1].seq : since
+  return json(200, { seq, more: results.length === LIST_PAGE, outings, deleted })
+}
