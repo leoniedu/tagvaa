@@ -1,5 +1,6 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
+import { getRecord, putRecord } from "./records.js"
 import {
   createTeam,
   decideRequest,
@@ -42,6 +43,8 @@ export const ROUTES = [
   route("PUT", "/v1/teams/:team/name", renameTeam),
   route("PUT", "/v1/teams/:team/members/me/name", renameMe),
   route("DELETE", "/v1/teams/:team", removeTeam),
+  route("GET", "/v1/teams/:team/records/:kind", getRecord),
+  route("PUT", "/v1/teams/:team/records/:kind", putRecord),
 ]
 
 export async function handle(request, env, deps) {
