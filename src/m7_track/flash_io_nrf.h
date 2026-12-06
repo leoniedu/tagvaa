@@ -21,10 +21,11 @@ class NrfFlashIo : public FlashIo
 
     bool write(uint32_t addr, const void *src, uint32_t len) override // addr, len: multiples of 4
     {
-        static uint32_t buf[BLOCK_SIZE / 4];
         if (len > BLOCK_SIZE || len % 4 != 0 || addr % 4 != 0) return false;
+        uint32_t *buf = buf_[next_];
         memcpy(buf, src, len);
         if (!issue([&] { return sd_flash_write((uint32_t *)addr, buf, len / 4); })) return false;
+        next_ ^= 1;
         for (int i = 0; i < 500; i++) {
             if (memcmp((const void *)addr, buf, len) == 0) return true;
             delay(1);
@@ -49,6 +50,12 @@ class NrfFlashIo : public FlashIo
     }
 
   private:
+    // An accepted write reads its buffer when the SoftDevice runs it, which can be after write() has
+    // stopped waiting. The SoftDevice runs one flash operation at a time, so only the last accepted
+    // write can still be pending: alternating two buffers never reuses one it may still read.
+    uint32_t buf_[2][BLOCK_SIZE / 4];
+    uint8_t next_ = 0;
+
     template <typename F> static bool issue(F op)
     {
         for (int attempt = 0; attempt < 50; attempt++) {

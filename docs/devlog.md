@@ -207,9 +207,9 @@ meaningful as a cadence.
   phones cannot keep the CS300 out.
 - **Safety on the water:** the 5 s button press enters the bootloader only
   with USB connected; positions never go out on the Nordic UART stream.
-- **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 46.4 KB,
-  image ends at 0x5BC80, below the key store at 0x6C000; the build now
-  fails if it reaches it); 14 host tests pass; `scripts/tag_sync.py` passes
+- **Verified 2026-12-06 (no Tag in hand):** `m7_track` builds (RAM 46.9 KB,
+  image ends at 0x5BC98, below the key store at 0x6C000; the build now
+  fails if it reaches it); 15 host tests pass; `scripts/tag_sync.py` passes
   the CryptoKit vectors and runs claim → pull → confirm → re-key → release
   against the firmware's sync port and engine in `test/host/tag_sim.cpp`, at MTU 247
   and 185.
