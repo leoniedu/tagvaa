@@ -229,6 +229,20 @@ static void nonce_never_repeats() {
     assert(r.store->outingCount() == 3 && blocks > 6 && nonces.size() == blocks);
 }
 
+// RELEASE erases the store mid-outing: the recorder stops without writing another block.
+static void abandon_writes_nothing() {
+    Rig r;
+    r.rec->start(keys(1));
+    for (uint32_t t = 0; t < 100; t++) r.rec->second(moving(t, 3.0, true));
+    uint32_t used = r.store->blocksUsed();
+    assert(r.store->eraseAll());
+    r.rec->abandon();
+    assert(!r.rec->active());
+    r.rec->second(moving(100, 3.0, true));
+    r.rec->end(EndReason::Quiet, T0 + 101);
+    assert(used > 0 && r.store->blocksUsed() == 0 && r.store->outingCount() == 0);
+}
+
 int main() {
     outing_round_trip();
     trailer_trip_is_sparse();
@@ -236,6 +250,7 @@ int main() {
     reboot_mid_outing();
     rekey_mid_outing_starts_new_outing();
     nonce_never_repeats();
+    abandon_writes_nothing();
     printf("outing_recorder_test: all passed\n");
     return 0;
 }

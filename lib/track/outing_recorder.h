@@ -28,6 +28,7 @@ class OutingRecorder
     uint64_t outingId() const { return id_; }
     void second(const TrackSecond &s);     // 1 Hz
     void end(EndReason r, uint32_t utc_s); // END, seal the last chunk (flag bit1)
+    void abandon();                        // stop without writing (the store was erased)
     uint32_t writeFailures() const { return writeFailures_; }
 
   private:

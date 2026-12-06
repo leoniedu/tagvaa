@@ -68,9 +68,14 @@ struct TestRng : Rng {
 struct FakeLink : SyncLink {
     std::vector<Bytes> ind, data;
     int refuse = 0;
-    void indicate(const uint8_t *p, size_t n) override { ind.emplace_back(p, p + n); }
+    size_t max = 244; // ATT MTU 247
+    size_t maxPayload() const override { return max; }
+    void indicate(const uint8_t *p, size_t n) override {
+        assert(n <= max);
+        ind.emplace_back(p, p + n);
+    }
     bool notifyData(const uint8_t *p, size_t n) override {
-        assert(n <= 244);
+        assert(n <= max);
         if (refuse > 0) {
             refuse--;
             return false;
@@ -283,18 +288,18 @@ static Bytes readReq(uint64_t id, uint32_t from) {
     return b;
 }
 
-// Reassembles data frames into blocks: chunkIndex -> 512 bytes; asserts parts arrive in order.
-static std::vector<std::pair<uint32_t, Bytes>> blocksOf(const std::vector<Bytes> &frames) {
+// Reassembles data frames [chunkIndex u32][offset u16][bytes] into blocks; every frame but a
+// block's last is as large as the link allows.
+static std::vector<std::pair<uint32_t, Bytes>> blocksOf(const std::vector<Bytes> &frames, size_t max = 244) {
     std::vector<std::pair<uint32_t, Bytes>> out;
     for (size_t i = 0; i < frames.size(); i++) {
         const Bytes &f = frames[i];
         uint32_t chunk = (uint32_t)get(f.data(), 4);
-        uint8_t part = f[4];
-        assert(part == i % 3);
-        assert(f.size() == (part == 2 ? 45u : 241u));
-        if (part == 0) out.push_back({chunk, Bytes()});
-        assert(out.back().first == chunk);
-        out.back().second.insert(out.back().second.end(), f.begin() + 5, f.end());
+        uint16_t offset = (uint16_t)get(f.data() + 4, 2);
+        if (offset == 0) out.push_back({chunk, Bytes()});
+        assert(out.back().first == chunk && out.back().second.size() == offset);
+        out.back().second.insert(out.back().second.end(), f.begin() + 6, f.end());
+        assert(f.size() == max || out.back().second.size() == BLOCK_SIZE);
     }
     for (auto &b : out) assert(b.second.size() == BLOCK_SIZE);
     return out;
@@ -315,7 +320,8 @@ static void read_streams_blocks() {
     assert(r.auth(1, DATA_KEY) == OK);
     size_t before = r.link.ind.size();
     r.eng->command(readReq(0xB2, 0).data(), 13, r.link);
-    assert(r.link.data.size() == 9);
+    assert(r.link.data.size() == 9); // 238 + 238 + 36 bytes a block
+    assert(r.link.data[0].size() == 244 && r.link.data[2].size() == 42);
     auto blocks = blocksOf(r.link.data);
     for (uint32_t c = 0; c < 3; c++) {
         assert(blocks[c].first == c);
@@ -352,6 +358,22 @@ static void read_resumes_from_chunk() {
     auto blocks = blocksOf(r.link.data);
     assert(blocks.size() == 1 && blocks[0].first == 2);
     assert(get(&r.link.ind.back()[10], 4) == 1);
+}
+
+// iPhones often negotiate ATT MTU 185: frames and LIST pages shrink to fit.
+static void small_mtu() {
+    Rig r;
+    r.link.max = 182;
+    r.claim();
+    for (uint64_t id = 1; id <= 15; id++) addOuting(r, 0x100 + id, id == 3 ? 3 : 1);
+    assert(r.auth(1, DATA_KEY) == OK);
+    Bytes p1 = r.req({0x03, 0, 0});
+    assert(p1[1] == OK && get(&p1[2], 2) == 15 && p1[4] == 8 && p1.size() == 5 + 8 * 20);
+    r.eng->command(readReq(0x103, 0).data(), 13, r.link);
+    assert(r.link.data.size() == 9 && r.link.data[0].size() == 182 && r.link.data[2].size() == 6 + 160);
+    auto blocks = blocksOf(r.link.data, 182);
+    assert(blocks.size() == 3);
+    for (auto &b : blocks) checkOpens(b.second);
 }
 
 static Bytes confirmReq(uint64_t id) {
@@ -448,6 +470,7 @@ int main() {
     read_streams_blocks();
     read_waits_for_buffer();
     read_resumes_from_chunk();
+    small_mtu();
     confirm_flow();
     rekey_by_member_phone();
     release_needs_admin();

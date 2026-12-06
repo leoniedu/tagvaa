@@ -8,7 +8,7 @@ enum : uint8_t { HELLO = 0x01, AUTH = 0x02, LIST = 0x03, READ = 0x04, CONFIRM = 
                  CLAIM_BEGIN = 0x10, CLAIM_KEYS = 0x11, REKEY = 0x12, RELEASE = 0x13 };
 enum : uint8_t { OK = 0, BAD_REQUEST, NOT_AUTHENTICATED, AUTH_FAILED, NOT_CLAIMED, ALREADY_CLAIMED, NOT_FOUND,
                  STALE_KEYGEN, BUSY, STORE_ERROR };
-static const uint8_t PROTO = 1, LIST_MAX = 11, PART_SIZE = 236;
+static const uint8_t PROTO = 1, LIST_MAX = 11, FRAME_HEADER = 6;
 static const char CLAIM_AD[] = "tagvaa claim";
 
 static void put(uint8_t *p, uint64_t v, int n) {
@@ -113,10 +113,12 @@ void SyncEngine::list(const uint8_t *p, size_t n, SyncLink &link) {
     if (n != 2) return respond(link, LIST, BAD_REQUEST);
     if (!authData_) return respond(link, LIST, NOT_AUTHENTICATED);
     int start = (int)get(p, 2), total = store_.outingCount();
+    size_t fit = (link.maxPayload() - 5) / 20;
+    uint8_t max = fit < LIST_MAX ? (uint8_t)fit : LIST_MAX;
     uint8_t r[3 + LIST_MAX * 20];
     put(r, total, 2);
     uint8_t count = 0;
-    for (int i = start; i < total && count < LIST_MAX; i++) {
+    for (int i = start; i < total && count < max; i++) {
         OutingInfo o;
         if (!store_.outing(i, o)) break;
         uint8_t *e = r + 3 + 20 * count++;
@@ -159,15 +161,17 @@ void SyncEngine::pump(SyncLink &link) {
                 return;
             }
             loaded_ = true;
-            part_ = 0;
+            offset_ = 0;
         }
-        uint8_t f[5 + PART_SIZE];
-        size_t off = part_ * PART_SIZE, len = part_ < 2 ? PART_SIZE : BLOCK_SIZE - 2 * PART_SIZE;
+        uint8_t f[FRAME_HEADER + 244];
+        size_t room = link.maxPayload() < sizeof f ? link.maxPayload() : sizeof f;
+        size_t len = room - FRAME_HEADER < BLOCK_SIZE - offset_ ? room - FRAME_HEADER : BLOCK_SIZE - offset_;
         put(f, readChunk_, 4);
-        f[4] = part_;
-        memcpy(f + 5, block_ + off, len);
-        if (!link.notifyData(f, 5 + len)) return; // retried from loop()
-        if (++part_ == 3) {
+        put(f + 4, offset_, 2);
+        memcpy(f + FRAME_HEADER, block_ + offset_, len);
+        if (!link.notifyData(f, FRAME_HEADER + len)) return; // retried from loop()
+        offset_ += len;
+        if (offset_ == BLOCK_SIZE) {
             loaded_ = false;
             chunksSent_++;
             readChunk_++;

@@ -16,6 +16,7 @@ class SyncLink
     virtual ~SyncLink() = default;
     virtual void indicate(const uint8_t *p, size_t n) = 0;   // Control response
     virtual bool notifyData(const uint8_t *p, size_t n) = 0; // false: no buffer now, retry later
+    virtual size_t maxPayload() const { return 244; }        // ATT MTU - 3
 };
 
 class SyncEngine
@@ -57,6 +58,6 @@ class SyncEngine
     bool reading_ = false, loaded_ = false;
     uint64_t readId_ = 0;
     uint32_t readChunk_ = 0, lastChunk_ = 0, chunksSent_ = 0;
-    uint8_t part_ = 0;
+    uint16_t offset_ = 0;
     uint8_t block_[BLOCK_SIZE];
 };

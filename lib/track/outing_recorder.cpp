@@ -70,6 +70,13 @@ void OutingRecorder::end(EndReason r, uint32_t utc_s) {
     memset(kOut_, 0, sizeof kOut_);
 }
 
+void OutingRecorder::abandon() {
+    active_ = false;
+    len_ = 0;
+    store_.setRecording(0);
+    memset(kOut_, 0, sizeof kOut_);
+}
+
 void OutingRecorder::seal(bool last) {
     if (len_ == 0) return;
     uint8_t b[BLOCK_SIZE];
