@@ -161,7 +161,14 @@ READ while one is running gets BUSY; HELLO or disconnecting cancels it.
 CLAIM_BEGIN with the public key, get the Tag's public key, derive `K_claim`, and send
 CLAIM_KEYS with the team's keys sealed under it. Save the claim (Tag id, keyGen) on the
 service before sending CLAIM_KEYS, so a lost response never leaves a Tag with keys nobody has.
-Claiming erases any outings left in the store.
+Claiming erases any outings left in the store. The claim is not authenticated: someone relaying
+the Bluetooth link at that moment could take the team's keys. Accepted (the author, 2026-12-06):
+it happens once, on land. After claiming, the app checks that AUTH with the team's keys works;
+if not, the Tag got someone else's keys: `factory-reset` over USB and claim again. A relay that
+passes the team's keys on and keeps a copy goes unnoticed.
+
+Before AUTH, any phone in range sees HELLO (claimed, keyGen, store use, lost outings) and can
+hold the sync session for `SESSION_HOLD_MS` at a time. Accepted (the author, 2026-12-06).
 
 **Re-key (an admin removes a member):** the admin's app makes new keys, keyGen + 1, and seals
 them with `K_rekey` of the current admin key and a random 12-byte nonce, AAD = the current
