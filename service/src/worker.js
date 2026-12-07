@@ -1,6 +1,6 @@
 import { authenticate, signIn, signOut } from "./auth.js"
 import { HttpError, fail, json } from "./http.js"
-import { download, listOutings, putSummary, removeOuting, upload } from "./outings.js"
+import { download, listOutings, putCrew, putSummary, removeOuting, upload } from "./outings.js"
 import { aasa, invitePage } from "./pages.js"
 import { getRecord, putRecord } from "./records.js"
 import { listTags, putRekey, registerTag, releaseTag, seen } from "./tags.js"
@@ -59,6 +59,7 @@ export const ROUTES = [
   route("GET", "/v1/teams/:team/outings/:outing", download),
   route("DELETE", "/v1/teams/:team/outings/:outing", removeOuting),
   route("PUT", "/v1/teams/:team/outings/:outing/summary", putSummary),
+  route("PUT", "/v1/teams/:team/outings/:outing/crew", putCrew),
   route("GET", "/j/:code", invitePage, false),
   route("GET", "/.well-known/apple-app-site-association", aasa, false),
 ]

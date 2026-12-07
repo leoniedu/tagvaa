@@ -21,6 +21,6 @@ CREATE TABLE tags (team_id TEXT NOT NULL, tag_id TEXT NOT NULL, key_gen INTEGER 
   rekey_sealed TEXT, last_seen INTEGER, PRIMARY KEY (team_id, tag_id));
 CREATE TABLE outings (team_id TEXT NOT NULL, outing_id TEXT NOT NULL, tag_id TEXT NOT NULL,
   blocks INTEGER NOT NULL, bytes INTEGER NOT NULL, uploaded_at INTEGER NOT NULL, uploaded_by TEXT NOT NULL,
-  summary TEXT, deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL, r2_key TEXT NOT NULL,
+  summary TEXT, crew TEXT, crew_version INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL, r2_key TEXT NOT NULL,
   PRIMARY KEY (team_id, outing_id));
 CREATE INDEX outings_seq ON outings(team_id, seq);

@@ -21,6 +21,8 @@ const download = async (svc, t, who, outing = OUT) =>
   (await svc.call("GET", `/v1/teams/${t.team}/outings/${outing}`, { token: who.token })).bytes
 const summary = (svc, t, who, s, outing = OUT) =>
   svc.call("PUT", `/v1/teams/${t.team}/outings/${outing}/summary`, { token: who.token, json: { summary: s } })
+const putCrew = (svc, t, who, version, c, outing = OUT) =>
+  svc.call("PUT", `/v1/teams/${t.team}/outings/${outing}/crew`, { token: who.token, json: { version, crew: c } })
 const remove = (svc, t, who, outing = OUT) => svc.call("DELETE", `/v1/teams/${t.team}/outings/${outing}`, { token: who.token })
 
 async function crew() {
@@ -37,7 +39,17 @@ test("an upload is stored as sent", async () => {
   expect(await stored(svc, t)).toEqual(body)
   const l = await list(svc, t, t.admin)
   expect(l.outings).toEqual([
-    { outing: OUT, tag: TAG, blocks: 3, bytes: 1536, uploadedAt: svc.clock.ms, uploadedBy: m.user, summary: null },
+    {
+      outing: OUT,
+      tag: TAG,
+      blocks: 3,
+      bytes: 1536,
+      uploadedAt: svc.clock.ms,
+      uploadedBy: m.user,
+      summary: null,
+      crew: null,
+      crewVersion: 0,
+    },
   ])
   expect(l.deleted).toEqual([])
   expect(l.more).toBe(false)
@@ -136,12 +148,14 @@ test("a deleted outing is gone", async () => {
   const { svc, t, m } = await crew()
   await upload(svc, t, m, makeBlocks(OUT, 3))
   await summary(svc, t, m, enc("s"))
+  await putCrew(svc, t, m, 0, enc("c"))
   await remove(svc, t, t.admin)
   expect((await svc.call("GET", `/v1/teams/${t.team}/outings/${OUT}`, { token: m.token })).status).toBe(404)
   expect((await summary(svc, t, m, enc("s2"))).status).toBe(404)
+  expect((await putCrew(svc, t, m, 1, enc("c2"))).status).toBe(404)
   expect(svc.env.OUTINGS.keys()).toEqual([])
-  const row = svc.env.DB.prepare("SELECT blocks, bytes, summary, deleted FROM outings").first()
-  expect(row).toEqual({ blocks: 0, bytes: 0, summary: null, deleted: 1 })
+  const row = svc.env.DB.prepare("SELECT blocks, bytes, summary, crew, deleted FROM outings").first()
+  expect(row).toEqual({ blocks: 0, bytes: 0, summary: null, crew: null, deleted: 1 })
   expect((await remove(svc, t, t.admin)).status).toBe(200)
 })
 
@@ -272,4 +286,58 @@ test("an upload landing during team deletion is swept", async () => {
   expect((await svc.call("DELETE", `/v1/teams/${t.team}`, { token: t.admin.token })).status).toBe(200)
   expect(svc.env.OUTINGS.keys()).toEqual([])
   expect(svc.env.DB.prepare("SELECT COUNT(*) AS n FROM outings").first("n")).toBe(0)
+})
+
+test("crew: put then list", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  const before = (await list(svc, t, m)).seq
+  expect((await putCrew(svc, t, m, 0, enc("ana"))).json).toEqual({ version: 1 })
+  const l = await list(svc, t, t.admin, before)
+  expect(l.outings.map(o => [o.outing, o.crew, o.crewVersion])).toEqual([[OUT, enc("ana"), 1]])
+  expect((await putCrew(svc, t, m, 1, enc("ana bia"))).json).toEqual({ version: 2 })
+  expect((await list(svc, t, m)).outings[0]).toMatchObject({ crew: enc("ana bia"), crewVersion: 2 })
+})
+
+test("crew: stale version is 409", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  await putCrew(svc, t, m, 0, enc("a"))
+  expect((await putCrew(svc, t, m, 0, enc("b"))).status).toBe(409)
+  expect((await putCrew(svc, t, t.admin, 2, enc("b"))).status).toBe(409)
+  expect((await list(svc, t, m)).outings[0]).toMatchObject({ crew: enc("a"), crewVersion: 1 })
+})
+
+test("crew: a member, not only admins, can write", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  expect((await putCrew(svc, t, m, 0, enc("a"))).status).toBe(200)
+  expect((await putCrew(svc, t, t.admin, 1, enc("b"))).status).toBe(200)
+  const outsider = await svc.signIn("outsider")
+  expect((await putCrew(svc, t, outsider, 2, enc("c"))).status).toBe(403)
+})
+
+test("crew: deleted outing is 404", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  await remove(svc, t, t.admin)
+  expect((await putCrew(svc, t, m, 0, enc("a"))).status).toBe(404)
+  expect((await putCrew(svc, t, m, 0, enc("a"), "00000000000000ff")).status).toBe(404)
+})
+
+test("crew: over CREW_MAX is refused", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  expect((await putCrew(svc, t, m, 0, toB64(new Uint8Array(8193)))).status).toBe(413)
+  expect((await putCrew(svc, t, m, 0, "not base64!")).status).toBe(400)
+  expect((await putCrew(svc, t, m, -1, enc("a"))).status).toBe(400)
+  expect((await putCrew(svc, t, m, 0, toB64(new Uint8Array(8192)))).status).toBe(200)
+})
+
+test("crew: a new upload of the outing keeps its crew", async () => {
+  const { svc, t, m } = await crew()
+  await upload(svc, t, t.admin, makeBlocks(OUT, 2))
+  await putCrew(svc, t, m, 0, enc("a"))
+  await upload(svc, t, m, makeBlocks(OUT, 3))
+  expect((await list(svc, t, m)).outings[0]).toMatchObject({ blocks: 3, crew: enc("a"), crewVersion: 1 })
 })

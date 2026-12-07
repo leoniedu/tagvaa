@@ -1,6 +1,7 @@
 export const SESSION_IDLE_MS = 90 * 24 * 3600 * 1000
 export const NAME_MAX = 512
 export const SUMMARY_MAX = 8192
+export const CREW_MAX = 8192
 export const BOATS_MAX = 65536
 export const KEYS_MAX = 16384
 export const BLOCK = 512

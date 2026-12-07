@@ -1,5 +1,5 @@
 import { HttpError, checkBlob, json, randomToken, readJson } from "./http.js"
-import { BLOCK, LIST_PAGE, OUTING_BLOCKS_MAX, SUMMARY_MAX, TEAM_BYTES_MAX } from "./limits.js"
+import { BLOCK, CREW_MAX, LIST_PAGE, OUTING_BLOCKS_MAX, SUMMARY_MAX, TEAM_BYTES_MAX } from "./limits.js"
 import { requireAdmin, requireMember } from "./teams.js"
 
 const badRequest = () => new HttpError(400, "bad_request")
@@ -112,7 +112,7 @@ export async function removeOuting(ctx) {
       bump(db, team),
       db
         .prepare(
-          `UPDATE outings SET deleted = 1, blocks = 0, bytes = 0, summary = NULL, seq = ${SEQ}
+          `UPDATE outings SET deleted = 1, blocks = 0, bytes = 0, summary = NULL, crew = NULL, seq = ${SEQ}
             WHERE team_id = ?1 AND outing_id = ?2 AND deleted = 0`,
         )
         .bind(team, outing),
@@ -142,6 +142,30 @@ export async function putSummary(ctx) {
   return json(200, { ok: true })
 }
 
+// Who was aboard, sealed by the team. Any member may write; a write names the version it replaces (0 for
+// none) and succeeds only if that is still current.
+export async function putCrew(ctx) {
+  await requireMember(ctx)
+  const { team, outing } = ctx.params
+  const { version, crew } = await readJson(ctx.request)
+  if (!Number.isInteger(version) || version < 0) throw badRequest()
+  checkBlob(crew, CREW_MAX)
+  const db = ctx.env.DB
+  const row = await rowOf(db, team, outing)
+  if (!row || row.deleted) throw notFound()
+  const [, write] = await db.batch([
+    bump(db, team),
+    db
+      .prepare(
+        `UPDATE outings SET crew = ?3, crew_version = crew_version + 1, seq = ${SEQ}
+           WHERE team_id = ?1 AND outing_id = ?2 AND deleted = 0 AND crew_version = ?4`,
+      )
+      .bind(team, outing, crew, version),
+  ])
+  if (write.meta.changes === 0) throw new HttpError(409, "conflict")
+  return json(200, { version: version + 1 })
+}
+
 // Outings added, changed or deleted after `since`, in change order, a page at a time.
 export async function listOutings(ctx) {
   await requireMember(ctx)
@@ -149,7 +173,7 @@ export async function listOutings(ctx) {
   const since = param === null ? 0 : /^\d+$/.test(param) ? Number(param) : NaN
   if (!Number.isSafeInteger(since)) throw badRequest()
   const { results } = await ctx.env.DB.prepare(
-    `SELECT outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, summary, deleted, seq
+    `SELECT outing_id, tag_id, blocks, bytes, uploaded_at, uploaded_by, summary, crew, crew_version, deleted, seq
        FROM outings WHERE team_id = ? AND seq > ? ORDER BY seq LIMIT ?`,
   )
     .bind(ctx.params.team, since, LIST_PAGE)
@@ -167,6 +191,8 @@ export async function listOutings(ctx) {
         uploadedAt: r.uploaded_at,
         uploadedBy: r.uploaded_by,
         summary: r.summary,
+        crew: r.crew,
+        crewVersion: r.crew_version,
       })
   }
   const seq = results.length ? results[results.length - 1].seq : since
