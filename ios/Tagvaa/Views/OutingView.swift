@@ -33,6 +33,7 @@ struct OutingView: View {
         .navigationTitle(model.boatName(listed.tag))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .onDisappear { if let fitFile { try? FileManager.default.removeItem(at: fitFile) } }
     }
 
     private func header(_ a: OutingAnalysis) -> some View {
@@ -51,9 +52,11 @@ struct OutingView: View {
         do {
             let (decoded, a) = try await model.openOuting(listed.outing)
             analysis = a
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent(fitFileName(boat: model.boatName(listed.tag), start: a.start, timeZone: .current))
-            try FitWriter.activity(decoded, a).write(to: url, options: .atomic)
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fit", isDirectory: true)
+            try? FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent(fitFileName(boat: model.boatName(listed.tag), start: a.start, timeZone: .current))
+            try FitWriter.activity(decoded, a).write(to: url, options: [.atomic, .completeFileProtection])
             fitFile = url
         } catch {
             failure = analysis == nil ? "Não deu para abrir esta saída agora. Tente com internet." : nil

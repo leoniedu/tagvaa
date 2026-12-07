@@ -201,6 +201,22 @@ final class AccountTests: XCTestCase {
         XCTAssertFalse(oc.canClaim)
     }
 
+    func testStoredInviteNeverMakesALink() async throws {
+        let a = try await device("a")
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        let link = try await self.link(a, c)
+        let keys = MemoryKeyStore()
+        try keys.save(StoredTeam(keys: c.keys, inviteURL: nil))
+        let restored = try await device("a", keys: keys)
+        XCTAssertNil(try restored.storedInvite(c))
+        let b = try await device("b")
+        let state = try await b.join(link, memberName: "Bia")
+        XCTAssertEqual(state, .pending(c.team))
+        let stored = try a.storedInvite(c)
+        let current = try await a.inviteURL(c, renew: false)
+        XCTAssertEqual(stored, current)
+    }
+
     func testInviteURLIsKeptUntilRenewed() async throws {
         let a = try await device("a")
         let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))

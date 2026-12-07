@@ -181,6 +181,9 @@ public final class Account {
     }
 
     /// The team's member link with its key fragment: the stored one, or a new one (cancelling the old) when asked or lost.
+    /// The member link this device keeps for the team, if any; never makes one (making one cancels the old link).
+    public func storedInvite(_ c: TeamContext) throws -> URL? { try stored(c.team)?.inviteURL.flatMap { URL(string: $0) } }
+
     public func inviteURL(_ c: TeamContext, renew: Bool) async throws -> URL {
         let old = try stored(c.team)
         if !renew, let s = old?.inviteURL, let url = URL(string: s) { return url }

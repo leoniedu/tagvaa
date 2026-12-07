@@ -66,8 +66,12 @@ struct TeamView: View {
                         }
                     }
                     Section {
-                        if let invite { ShareLink("Convidar", item: invite) }
-                        Button("Novo link", role: .destructive) { confirmNewLink = true }
+                        if let invite {
+                            ShareLink("Convidar", item: invite)
+                            Button("Novo link", role: .destructive) { confirmNewLink = true }
+                        } else {
+                            Button("Criar link de convite") { Task { await loadInvite(renew: false) } }
+                        }
                     } footer: {
                         Text("Quem receber o link pede para entrar e você aprova aqui.")
                     }
@@ -125,7 +129,7 @@ struct TeamView: View {
         } catch {
             model.show(error)
         }
-        if context.isAdmin, invite == nil { await loadInvite(renew: false) }
+        if context.isAdmin, invite == nil { invite = try? model.account.storedInvite(context) }
     }
 
     private func loadInvite(renew: Bool) async {

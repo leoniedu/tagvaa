@@ -106,13 +106,28 @@ final class SyncTests: XCTestCase {
         try await s.auth(role: .data, key: derive(a.context.keys.dataKey, Info.auth))
     }
 
-    func testClaimRefusesAClaimedTag() async throws {
+    func testClaimRefusesAnotherTeamsTag() async throws {
         let a = try await admin()
         try await claim(a)
-        await XCTAssertThrowsAsync(try await claimTag(connect(), account: a.account, client: a.client, context: a.context,
-                                                      boat: "Honu", boatClass: .OC6), ClaimError.alreadyClaimed)
+        let c = try await account("c")
+        let o = try phone(c, try await c.createTeam(name: "Outra", memberName: "Caio"))
+        await XCTAssertThrowsAsync(try await claimTag(connect(), account: o.account, client: o.client, context: o.context,
+                                                      boat: "Lua", boatClass: .OC1), ClaimError.alreadyClaimed)
+        let theirs = try await o.account.boats(o.context)
+        XCTAssertEqual(theirs, [])
+    }
+
+    func testClaimingAgainByTheSameTeamSucceeds() async throws {
+        let a = try await admin()
+        try await claim(a)
+        let h = try await claimTag(connect(), account: a.account, client: a.client, context: a.context,
+                                   boat: "Honu 2", boatClass: .OC2)
+        XCTAssertTrue(h.claimed)
+        XCTAssertEqual(h.tagId, tagId)
         let boats = try await a.account.boats(a.context)
-        XCTAssertEqual(boats.count, 1)
+        XCTAssertEqual(boats, [BoatEntry(tag: tagId, boat: "Honu 2", boatClass: .OC2)])
+        let tags = try await a.client.tags(team: a.context.team)
+        XCTAssertEqual(tags.map(\.tag), [tagId])
     }
 
     func testClaimNeedsTheAdminKey() async throws {
