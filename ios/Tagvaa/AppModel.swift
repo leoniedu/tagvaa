@@ -96,9 +96,7 @@ final class AppModel: ObservableObject {
         if context != c {
             stopSync()
             do {
-                let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                    .appendingPathComponent("tagvaa").appendingPathComponent(c.team)
-                let store = try OutingStore(directory: dir)
+                let store = try OutingStore(directory: Self.outingsDirectory.appendingPathComponent(c.team))
                 let feed = OutingsFeed(client: client, store: store, team: c.team, keys: c.keys)
                 (self.store, self.feed, context) = (store, feed, c)
                 syncer = Syncer(client: client, store: store, feed: feed, context: c)
@@ -111,6 +109,11 @@ final class AppModel: ObservableObject {
         if let b = try? await account.boats(c) { boats = b }
         await refreshOutings()
         if active { startSync() }
+    }
+
+    /// Each team's outings on this phone, one folder per team.
+    static var outingsDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("tagvaa")
     }
 
     private func teamTagsKey(_ team: String) -> String { "teamTags." + team }
@@ -206,6 +209,54 @@ final class AppModel: ObservableObject {
         planner.visited(id, .synced(h, pulled: 0, confirmed: 0), at: .distantPast)
         unclaimed.removeAll { $0.0 == id }
         if let b = try? await account.boats(c) { boats = b }
+    }
+
+    // MARK: - Team
+
+    func createTeam(name: String, memberName: String) async throws {
+        await apply(try await account.createTeam(name: name, memberName: memberName))
+    }
+
+    /// Joins the team of the link waiting for a name.
+    func join(memberName: String) async throws {
+        guard let link = pendingLink else { return }
+        let s = try await account.join(link, memberName: memberName)
+        pendingLink = nil
+        linkNeedsName = false
+        await apply(s)
+    }
+
+    func pick(_ team: String) async {
+        account.pick(team)
+        await becameActive()
+    }
+
+    func setBoat(_ e: BoatEntry) async throws {
+        guard let c = context else { return }
+        try await account.setBoat(c, e)
+        boats = try await account.boats(c)
+    }
+
+    func signOut() async {
+        await account.signOut()
+        await apply(.signedOut)
+    }
+
+    /// Deletes the team on the service, its keys and its outings on this phone.
+    func deleteTeam() async throws {
+        guard let c = context else { return }
+        try await account.deleteTeam(c)
+        UserDefaults.standard.removeObject(forKey: teamTagsKey(c.team))
+        await becameActive()
+        try? FileManager.default.removeItem(at: Self.outingsDirectory.appendingPathComponent(c.team))
+    }
+
+    /// Deletes the account on the service, every team's keys and all outings on this phone.
+    func deleteAccount() async throws {
+        try await account.deleteAccount()
+        if let c = context { UserDefaults.standard.removeObject(forKey: teamTagsKey(c.team)) }
+        await apply(.signedOut)
+        try? FileManager.default.removeItem(at: Self.outingsDirectory)
     }
 
     // MARK: - Sign-in and links

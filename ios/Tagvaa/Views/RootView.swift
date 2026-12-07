@@ -9,18 +9,18 @@ struct RootView: View {
             switch model.state {
             case .signedOut:
                 SignInView()
-            case .noTeam:
-                Text("Sem equipe")
-            case .pending:
-                Text("Esperando um admin aprovar a sua entrada.")
-            case .pick(let teams):
-                Text("\(teams.count) equipes")
-            case .keysMissing:
-                Text("As chaves da equipe não estão neste aparelho.")
             case .ready(let c):
-                Text(c.name)
+                TabView {
+                    Text("Saídas")
+                        .tabItem { Label("Saídas", systemImage: "list.bullet") }
+                    TeamView(context: c)
+                        .tabItem { Label("Equipe", systemImage: "person.3") }
+                }
+            default:
+                NoTeamView(state: model.state)
             }
         }
+        .sheet(isPresented: $model.linkNeedsName) { JoinView() }
         .alert(model.message ?? "", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK", role: .cancel) {}
         }
