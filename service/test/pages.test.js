@@ -23,6 +23,6 @@ test("app links name the app", async () => {
   expect(r.status).toBe(200)
   expect(r.headers.get("content-type")).toBe("application/json")
   expect(r.json).toEqual({
-    applinks: { details: [{ appIDs: ["ABCDE12345.com.eleon.tagvaa.recorder"], components: [{ "/": "/j/*" }] }] },
+    applinks: { details: [{ appIDs: ["ABCDE12345.com.eleon.tagvaa"], components: [{ "/": "/j/*" }] }] },
   })
 })

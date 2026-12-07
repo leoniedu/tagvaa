@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { verifyAppleToken } from "../src/apple.js"
 import { makeApple } from "./fakes.js"
 
-const BUNDLE = "com.eleon.tagvaa.recorder"
+const BUNDLE = "com.eleon.tagvaa"
 const NOW = 1_765_000_000_000
 const opts = apple => ({ bundleId: BUNDLE, now: () => NOW, fetch: apple.fetch })
 

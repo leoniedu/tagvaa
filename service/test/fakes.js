@@ -129,7 +129,7 @@ export function fakeR2(pageSize = 1000) {
 // The Worker with fake bindings, a settable clock and a fake Apple.
 export function makeService() {
   const clock = { ms: 1_765_000_000_000 }
-  const env = { DB: fakeD1(), OUTINGS: fakeR2(), APPLE_BUNDLE_ID: "com.eleon.tagvaa.recorder", APPLE_TEAM_ID: "ABCDE12345" }
+  const env = { DB: fakeD1(), OUTINGS: fakeR2(), APPLE_BUNDLE_ID: "com.eleon.tagvaa", APPLE_TEAM_ID: "ABCDE12345" }
   const apple = makeApple(env.APPLE_BUNDLE_ID, () => clock.ms)
   const deps = { fetch: apple.fetch, now: () => clock.ms }
   async function call(method, path, { token, json, body, headers = {} } = {}) {
