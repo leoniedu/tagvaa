@@ -94,6 +94,8 @@ When the phone syncs:
 - FIT export in this version.
 - Sync while the app is open.
 - A new app next to TagRecorder.
+- No Apple token revocation on account deletion in this TestFlight version;
+  added before any App Store release, or sooner if Apple's beta review asks.
 
 ## Design
 
@@ -365,7 +367,7 @@ All integers little-endian, as in the protocol.
 - One team: a link to another team is refused while the person is in one;
   an old link restores keys without the service.
 - Delete account and, for admins, delete team are in this version; leaving a
-  team is not. No Apple token revocation yet.
+  team is not.
 - An admin without the admin key on a device works as a member there.
 - Admins can rename a boat and change its class; a re-claim replaces the
   Tag's entry.
