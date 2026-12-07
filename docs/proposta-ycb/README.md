@@ -19,7 +19,8 @@ Edit there and copy the files back here, or edit here and republish them to the 
 
 ## Slide order
 
-cover, problema, tres, uma, nome (the reveal), rastreador, diario, umdia,
+cover, problema, tres, uma, nome (the reveal), rastreador, diario, carga (battery
+panel and weekly charging by the club), umdia,
 comofunciona, fornece, custos, modelo, sempre, caminho, notas (success criteria),
 regras (Anatel and LGPD), apoio (the ask).
 
