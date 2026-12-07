@@ -77,6 +77,12 @@ your phone.
 Seat positions, Strava upload, notifications when tagged, saving to Health
 automatically.
 
+Stroke rate stays out of the Health workout. Fitness shows "Avg. Cadence" on
+paddling workouts, but it is the Apple Watch's step rate over the workout's
+time, about two steps per stroke (checked 2026-12-07 against a WorkOutDoors
+paddle: 97 steps/min in Health, 48/min cadence in its FIT file, ratio 2.0
+minute by minute). Nothing an app writes sets it.
+
 Later (agreed, postponed): read the paddler's heart rate from Health for the
 outing's time window and show it with speed and stroke rate, and put it in the
 FIT file. This replaces merging stroke rate into a watch workout, which
