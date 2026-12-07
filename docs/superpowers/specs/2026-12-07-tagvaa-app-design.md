@@ -32,9 +32,8 @@ author's own crew, through TestFlight.
 - Admin links, re-keys, removing members, releasing Tags, leaving a team,
   renaming the team, people or boats.
 - More than one team per person in the app.
-- Outing summaries on the service (each phone downloads and analyses every
-  outing; they are small), the dated boat history (one boat per Tag), boat
-  whereabouts and transport trips.
+- The dated boat history (one boat per Tag), boat whereabouts and transport
+  trips.
 - A live view of the outing being recorded; deleting outings.
 - Strava or Garmin integration beyond handing a FIT file to the share sheet.
 - Changes to TagRecorder beyond its name on the home screen.
@@ -130,12 +129,17 @@ All integers little-endian, as in the protocol.
   `version 1 (u8) ‖ keyGen u32 ‖ nonce 12 ‖ ciphertext ‖ tag 16`,
   ChaChaPoly with `K_rec = derive(dataKey of keyGen, "tagvaa record v1")`, a
   random nonce, AAD = the first 5 bytes ‖ the ASCII purpose (`team name`,
-  `member name`, `boats`), so a blob cannot be moved to another field. Names
+  `member name`, `boats`, `summary <outing id hex>`), so a blob cannot be
+  moved to another field or another outing. Names
   are UTF-8, at most 60 characters.
 - **Boats record** (`records/boats`), plaintext JSON:
   `{"tags":[{"tag":"<12 hex>","boat":"<name>","class":"OC6"}]}`. Classes: OC1,
   OC2, OC6, V1, V3. Later versions may add dated entries; readers ignore
   unknown keys.
+- **Outing summary** (`PUT .../outings/:outing/summary`), plaintext JSON:
+  `{"a":1,"start":<utc>,"end":<utc>,"paddling":<s>,"distance":<m>}`. `a` is
+  the analysis version; `paddling` 0 means the outing is not listed; average
+  speed is distance over paddling time.
 - The `keys` record is not used in this version (no re-keys yet).
 
 ### Keys and sign-in
@@ -200,8 +204,9 @@ All integers little-endian, as in the protocol.
   after three READs is left out (the outing shows a gap).
 - Upload each pulled outing (`PUT .../outings/:outing?tag=`). Stored blocks at
   least as many as pulled, or `deleted` (an admin deleted it on the service):
-  mark it uploaded. Offline: it stays pending and is retried whenever the app
-  is open and online.
+  mark it uploaded. If the stored blocks are exactly this phone's (its upload
+  is the one kept), it then writes the outing's summary. Offline: it stays
+  pending and is retried whenever the app is open and online.
 - After uploads, the next visit (the scan finds the Tag again) confirms them.
   A Tag left before that keeps them unconfirmed: harmless, the next sync by
   any phone uploads again (the service ignores what it has) and confirms.
@@ -213,10 +218,17 @@ All integers little-endian, as in the protocol.
 ### Outings
 
 - When the app opens and on pull-to-refresh: `GET .../outings?since=` until
-  `more` is false; download outings that are new or have more blocks than the
-  copy here; drop deleted ones. The last `seq` is kept.
-- Each outing is decoded and analysed on the phone; the result is cached next
-  to its sealed blocks.
+  `more` is false; drop deleted ones. The last `seq` is kept. The list is
+  built from the summaries in that answer, so it shows without downloading
+  any outing.
+- An outing is downloaded when it is opened (or already here, if this phone
+  pulled it), decoded and analysed on the phone; the result is cached next to
+  its sealed blocks. A copy with fewer blocks than the list says is
+  downloaded again.
+- An outing without a summary, or with one from an older analysis version, is
+  downloaded and analysed in the background while the app is open, and this
+  phone writes its summary. This also covers a failed summary write and
+  outings uploaded by `tag_sync.py`.
 - List: by local day, newest first; each row shows boat (from the boats
   record; unknown Tag: "Tag " + last 4 hex), start time, duration, distance.
   Outings with no paddling second (all transport, or no fix at all) are not
@@ -286,8 +298,8 @@ All integers little-endian, as in the protocol.
     upload, MTU 185 and 247; and, through a test transport between the two, a
     corrupted frame (re-READ) and a BUSY answer;
   - the service client against `service/test/serve.js` under Bun: sign-in,
-    create, join, approve, register a Tag, records with a 409, upload, list
-    with `since`, download;
+    create, join, approve, register a Tag, records with a 409, upload,
+    summary, list with `since`, download;
   - analysis: distance, bins, percentile scale, gap handling;
   - FIT: a written file read back by `fitdecode` (what
     `scripts/fit_to_csv.py` uses) with CRC checks, values matching.
@@ -308,7 +320,9 @@ All integers little-endian, as in the protocol.
 - The invite fragment, sealed-blob and boats-record formats above.
 - 15 s bins (the parent spec allows 15–30 s).
 - km/h and km; speed colours relative to each outing, not fixed bands.
-- Every phone downloads and analyses every outing instead of using summaries.
+- The uploading phone writes the summary only when its upload is the one
+  the service kept; missing or older summaries are filled in by whichever
+  phone analyses the outing next. Outings download when opened.
 - Outings with no paddling second are hidden; transport seconds drawn grey.
 - Distance bridges gaps of up to 10 s.
 - READ always from chunk 0; three tries per bad chunk.
