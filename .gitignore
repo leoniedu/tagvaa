@@ -15,5 +15,7 @@ ios/**/xcuserdata/
 __pycache__/
 ios/RecorderCore/.build/
 ios/RecorderCore/.swiftpm/
+ios/TagvaaCore/.build/
+ios/TagvaaCore/.swiftpm/
 .superpowers/
 service/.wrangler/
