@@ -43,7 +43,8 @@ targets:
   Tagvaa:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    # iOS 18 for Health's paddle-sports distance; every iPhone that runs 17 runs 18.
+    deploymentTarget: "18.0"
     sources:
       - path: Tagvaa
     settings:
@@ -59,7 +60,7 @@ targets:
         SUPPORTS_MACCATALYST: YES
         # The Mac build is the same app (same bundle id, same Sign in with Apple).
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
-        "MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]": "14.0"
+        "MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]": "15.0"
         SWIFT_VERSION: "5.9"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 994QVUGPX7

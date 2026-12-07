@@ -27,7 +27,7 @@
   <li>Quem criou cada link de convite de uma equipe, e quando.</li>
   <li>Os códigos dos Tags que a equipe registrou, e quando um aparelho da equipe viu cada Tag pela última vez.</li>
   <li>De cada saída: quando foi enviada, por quem, de qual Tag e o tamanho; e a saída em si, cifrada.</li>
-  <li>Cifrados com a chave da equipe: o nome da equipe, os nomes dos membros, os resumos das saídas, os barcos e o histórico de chaves.</li>
+  <li>Cifrados com a chave da equipe: o nome da equipe, os nomes dos membros, os resumos das saídas, quem estava no barco em cada saída, os barcos e o histórico de chaves.</li>
 </ul>
 <p>O serviço roda na Cloudflare.</p>
 
@@ -40,6 +40,12 @@
 
 <h2>Quem decide gravar</h2>
 <p>O Tag grava todas as saídas do barco em que está, com toda a tripulação. Quem decide se o barco leva um Tag é o dono do barco, e cabe a ele avisar quem rema nele.</p>
+
+<h2>Quem estava no barco</h2>
+<p>Qualquer membro da equipe pode marcar quem estava no barco numa saída, inclusive outra pessoa, e qualquer membro pode desmarcar. Essa lista é cifrada como o resto: o serviço não sabe quem está nela.</p>
+
+<h2>Apple Saúde</h2>
+<p>O app só salva uma saída no Saúde quando você toca em "Salvar no Saúde", no seu iPhone, e só se você estava no barco. Vão para o Saúde o horário, a distância e o trajeto da saída. Ser marcado por outra pessoa não coloca nada no seu Saúde. O app não lê nada do Saúde. O que você salvou fica no Saúde até você apagar por lá.</p>
 
 <h2>Por quanto tempo</h2>
 <p>As saídas ficam guardadas até um administrador da equipe apagá-las ou apagar a equipe.</p>

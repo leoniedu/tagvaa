@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CoreBluetooth
 import Foundation
+import HealthKit
 import TagvaaCore
 import UIKit
 
@@ -27,6 +28,8 @@ final class AppModel: ObservableObject {
     @Published var outings: [ListedOuting] = []
     /// The team's members, user id to name; kept per team so crews read offline.
     @Published var memberNames: [String: String] = [:]
+    /// Outings this phone saved to Apple Health, per team.
+    @Published var healthSaved: Set<String> = []
     @Published var tagSeen: [String: TagSeen] = [:]
     @Published var syncLine: String?
     /// Why Tags cannot be reached: Bluetooth off or not allowed.
@@ -113,6 +116,7 @@ final class AppModel: ObservableObject {
                 (pendingUploads, tagsWithWork) = (0, [])
                 teamTags = Set(UserDefaults.standard.stringArray(forKey: teamTagsKey(c.team)) ?? [])
                 memberNames = UserDefaults.standard.dictionary(forKey: memberNamesKey(c.team)) as? [String: String] ?? [:]
+                healthSaved = Set(UserDefaults.standard.stringArray(forKey: healthSavedKey(c.team)) ?? [])
             } catch {
                 return show(error)
             }
@@ -134,6 +138,7 @@ final class AppModel: ObservableObject {
 
     private func teamTagsKey(_ team: String) -> String { "teamTags." + team }
     private func memberNamesKey(_ team: String) -> String { "memberNames." + team }
+    private func healthSavedKey(_ team: String) -> String { "healthSaved." + team }
 
     private func setMemberNames(_ names: [String: String]) {
         memberNames = names
@@ -192,6 +197,19 @@ final class AppModel: ObservableObject {
             show(error)
         }
         await refreshOutings()
+    }
+
+    /// Saves an outing to Apple Health; only on the paddler's tap.
+    func saveToHealth(_ w: HealthWorkout, outing: String) async {
+        do {
+            try await HealthWriter.shared.save(w, outing: outing)
+            healthSaved.insert(outing)
+            if let c = context { UserDefaults.standard.set(healthSaved.sorted(), forKey: healthSavedKey(c.team)) }
+        } catch let e as HKError where e.code == .errorAuthorizationDenied {
+            message = "O tagvaa não tem permissão para salvar no Saúde. Ative em Ajustes › Saúde › Acesso a Dados e Dispositivos."
+        } catch {
+            show(error)
+        }
     }
 
     /// First names of who was aboard, for the outing list; ids not in the team are left out.

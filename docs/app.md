@@ -16,6 +16,10 @@ carry Tags running `m7_track`. Design: [the app spec](superpowers/specs/2026-12-
   service has it. With no internet, outings are still copied; uploads wait.
 - Outings: a list by day; each outing with its map coloured by speed, speed
   and stroke-rate charts, and a FIT file to share (Strava, Garmin Connect…).
+- Who was in the boat: anyone in the team ticks anyone on an outing; the list
+  shows the crew's first names. Someone in the crew can save the outing to
+  Apple Health (time, distance, route) with a tap; nothing goes there
+  otherwise. Design: [crew tags](superpowers/specs/2026-12-07-crew-tags-design.md).
 
 It is not in this version: background sync, more than one team per device,
 re-keying or releasing Tags from the app, Apple token revocation on account
@@ -77,13 +81,20 @@ unsigned build gets as far as the sign-in screen.
 7. Two phones near one Tag: after both have synced, neither keeps
    reconnecting to it (the Tag's head unit keeps its link).
 8. Bluetooth off, then not allowed in Settings: the Saídas tab says so.
+9. Crew: on one phone tick yourself and a teammate on an outing; the other
+   phone's list shows both first names; untick the teammate there and it
+   goes on both.
+10. Health: tick yourself, tap "Salvar no Saúde", allow; the workout shows in
+    Saúde and Fitness as paddling with distance and the map; the button now
+    reads "Salvo no Saúde". A teammate ticks you on another outing: nothing
+    appears in Saúde.
 
 ## Author's steps before the crew gets it
 
 1. Deploy the service (`service/README.md`) and set `TAGVAA_SERVICE_HOST` in
    the Release config of `ios/project.yml` to its host; `make -C ios project`.
-2. On the App ID `com.eleon.tagvaa`: enable Sign in with Apple and Associated
-   Domains. The service serves `/.well-known/apple-app-site-association` for
+2. On the App ID `com.eleon.tagvaa`: enable Sign in with Apple, Associated
+   Domains and HealthKit. The service serves `/.well-known/apple-app-site-association` for
    team `994QVUGPX7`.
 3. Publish `site/privacy.html` (GitHub Pages, from `main`) and set
    `TAGVAA_PRIVACY_URL` to its address.

@@ -9,6 +9,8 @@ struct OutingView: View {
     @State private var fitFile: URL?
     @State private var failure: String?
     @State private var saving = false
+    @State private var workout: HealthWorkout?
+    @State private var savingToHealth = false
 
     private var boat: BoatEntry? { model.boats.first { $0.tag == listed.tag } }
     /// The outing as the list has it now, so ticks show as soon as they are written.
@@ -32,6 +34,7 @@ struct OutingView: View {
                     crewSection
                     TrackMap(analysis: a).frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                     OutingCharts(analysis: a, rateValidated: boat?.boatClass == .OC6)
+                    healthButton
                     if let fitFile {
                         ShareLink(item: fitFile) { Label("Exportar FIT", systemImage: "square.and.arrow.up") }
                             .buttonStyle(.borderedProminent)
@@ -87,10 +90,32 @@ struct OutingView: View {
         }
     }
 
+    /// Shown to someone in the crew, on a phone with Health.
+    @ViewBuilder private var healthButton: some View {
+        if HealthWriter.isAvailable, let me = model.me, current.crew.contains(me), let workout {
+            if model.healthSaved.contains(listed.outing) {
+                Label("Salvo no Saúde", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+            } else {
+                Button {
+                    savingToHealth = true
+                    Task {
+                        await model.saveToHealth(workout, outing: listed.outing)
+                        savingToHealth = false
+                    }
+                } label: {
+                    Label("Salvar no Saúde", systemImage: "heart")
+                }
+                .buttonStyle(.bordered)
+                .disabled(savingToHealth)
+            }
+        }
+    }
+
     private func load() async {
         do {
             let (decoded, a) = try await model.openOuting(listed.outing)
             analysis = a
+            workout = healthWorkout(decoded, a)
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fit", isDirectory: true)
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

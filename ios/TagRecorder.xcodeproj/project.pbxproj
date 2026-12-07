@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		395AC685A897ED3F3B76B078 /* HealthWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB4D9CEE30BA7EECB38D6C7 /* HealthWriter.swift */; };
 		4303D29B7CBD87925D12CC26 /* TeamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432E514A5F7EAA0800AF4FCE /* TeamView.swift */; };
 		51A548C740FC608BF874C722 /* KeychainKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6209B3569D8F128ECF8C71 /* KeychainKeyStore.swift */; };
 		51E1E5FB9D8DF6478B6CFB88 /* TagvaaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DB52344E6878983D282C23 /* TagvaaApp.swift */; };
@@ -60,6 +61,7 @@
 		8DA43B285B5FCA910B18AC64 /* HoldToStopButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldToStopButton.swift; sourceTree = "<group>"; };
 		90D19AA012B2C3333B81A984 /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
 		9A480E03402E9BE5BABAD0BA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		9CB4D9CEE30BA7EECB38D6C7 /* HealthWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWriter.swift; sourceTree = "<group>"; };
 		A7862C0F799913E8960F8069 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		ABC6B1933716FE44A18FFE6D /* NoTeamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoTeamView.swift; sourceTree = "<group>"; };
 		AD6209B3569D8F128ECF8C71 /* KeychainKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainKeyStore.swift; sourceTree = "<group>"; };
@@ -125,6 +127,7 @@
 				442B82FE385FBA986C181003 /* AppModel.swift */,
 				4DB0E1082E093B6018810FC5 /* Assets.xcassets */,
 				0DD3E17D166802599A264BD3 /* BLECentral.swift */,
+				9CB4D9CEE30BA7EECB38D6C7 /* HealthWriter.swift */,
 				B93E9FA24BCC267F28A075A5 /* Info.plist */,
 				AD6209B3569D8F128ECF8C71 /* KeychainKeyStore.swift */,
 				14C69577ECEAF58DB968CD22 /* Tagvaa.entitlements */,
@@ -290,6 +293,7 @@
 				F6B652E39475CB880EFEE268 /* AppModel.swift in Sources */,
 				B2BD48A5939CC48CE2F6F88C /* BLECentral.swift in Sources */,
 				B2CC7CDEDDFAB9AFBA1E3569 /* ClaimView.swift in Sources */,
+				395AC685A897ED3F3B76B078 /* HealthWriter.swift in Sources */,
 				963EC784EC9B6752D25AF459 /* JoinView.swift in Sources */,
 				51A548C740FC608BF874C722 /* KeychainKeyStore.swift in Sources */,
 				936543931BE3CC06EDC969E4 /* NoTeamView.swift in Sources */,
@@ -333,12 +337,12 @@
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 994QVUGPX7;
 				INFOPLIST_FILE = Tagvaa/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]" = 14.0;
+				"MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]" = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.eleon.tagvaa;
 				PRODUCT_NAME = TagvaaApp;
 				SDKROOT = iphoneos;
@@ -385,12 +389,12 @@
 				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_TEAM = 994QVUGPX7;
 				INFOPLIST_FILE = Tagvaa/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				"MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]" = 14.0;
+				"MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]" = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.eleon.tagvaa;
 				PRODUCT_NAME = TagvaaApp;
 				SDKROOT = iphoneos;
