@@ -87,7 +87,9 @@ unsigned build gets as far as the sign-in screen.
 10. Health: tick yourself, tap "Salvar no Saúde", allow; the workout shows in
     Saúde and Fitness as paddling with distance and the map; the button now
     reads "Salvo no Saúde". A teammate ticks you on another outing: nothing
-    appears in Saúde.
+    appears in Saúde. Delete the app, reinstall, sign in, open the same
+    outing and tap again: Saúde still has one workout for it, with its map,
+    and the day's paddle distance is not doubled.
 
 ## Author's steps before the crew gets it
 

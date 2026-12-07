@@ -64,6 +64,11 @@ on sign-out and account deletion.
   then reads "Salvo no Saúde".
 - This phone keeps the outings it saved, per team, in defaults. Unticking
   later leaves the workout; the paddler removes it in Saúde.
+- Saving an outing again (after a reinstall, when the button is back)
+  replaces the earlier workout rather than adding a second one: the workout,
+  its distance and its route carry Health sync identifiers `tagvaa-<outing>`,
+  `-distance` and `-route`, versioned by the save time. No read permission is
+  needed. (Changed 2026-12-07 at the author's request.)
 - Distance goes in as paddle-sports distance, a Health type that needs iOS 18,
   so the app's minimum moves from iOS 17 to iOS 18. Every iPhone that runs
   iOS 17 also runs iOS 18, so no one is left out.

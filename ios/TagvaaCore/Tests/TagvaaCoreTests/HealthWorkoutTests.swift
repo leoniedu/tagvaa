@@ -70,17 +70,27 @@ final class HealthWorkoutTests: XCTestCase {
 
     final class Sink: WorkoutSink {
         var calls: [String] = []
+        var syncs: [HealthSync] = []
         var failAt: String?
         func step(_ name: String) throws {
             calls.append(name)
             if name == failAt { throw HealthTestError.denied }
         }
         func begin(at start: Date) async throws { try step("begin") }
-        func addDistance(_ meters: Double, start: Date, end: Date) async throws { try step("distance \(Int(meters))") }
-        func addExternalID(_ id: String) async throws { try step("id \(id)") }
+        func addDistance(_ meters: Double, start: Date, end: Date, sync: HealthSync) async throws {
+            syncs.append(sync)
+            try step("distance \(Int(meters))")
+        }
+        func addIdentity(externalID: String, sync: HealthSync) async throws {
+            syncs.append(sync)
+            try step("id \(externalID)")
+        }
         func finish(at end: Date) async throws { try step("finish") }
         func discard() { calls.append("discard") }
-        func addRoute(_ route: [RoutePoint]) async throws { try step("route \(route.count)") }
+        func addRoute(_ route: [RoutePoint], sync: HealthSync) async throws {
+            syncs.append(sync)
+            try step("route \(route.count)")
+        }
     }
 
     enum HealthTestError: Error { case denied }
@@ -95,6 +105,18 @@ final class HealthWorkoutTests: XCTestCase {
         let r = try await saveWorkout(workout(), outing: "01", to: sink)
         XCTAssertEqual(r, .saved)
         XCTAssertEqual(sink.calls, ["begin", "distance 500", "id tagvaa-01", "finish", "route 3"])
+    }
+
+    func testSavingAgainReplacesTheEarlierSave() async throws {
+        let (first, again, other) = (Sink(), Sink(), Sink())
+        _ = try await saveWorkout(workout(), outing: "01", savedAt: date(t0 + 1000), to: first)
+        _ = try await saveWorkout(workout(), outing: "01", savedAt: date(t0 + 1001), to: again)
+        _ = try await saveWorkout(workout(), outing: "02", savedAt: date(t0 + 1000), to: other)
+        XCTAssertEqual(first.syncs.map(\.id), ["tagvaa-01-distance", "tagvaa-01", "tagvaa-01-route"])
+        XCTAssertEqual(again.syncs.map(\.id), first.syncs.map(\.id))
+        XCTAssertEqual(Set(first.syncs.map(\.version)), [Int(t0 + 1000) * 1000])
+        XCTAssertEqual(Set(again.syncs.map(\.version)), [Int(t0 + 1001) * 1000])
+        XCTAssertEqual(other.syncs.map(\.id), ["tagvaa-02-distance", "tagvaa-02", "tagvaa-02-route"])
     }
 
     func testARouteThatFailsKeepsTheWorkout() async throws {

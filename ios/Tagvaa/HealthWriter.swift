@@ -35,14 +35,19 @@ final class HealthWriter: WorkoutSink {
         try await b.beginCollection(at: start)
     }
 
-    func addDistance(_ meters: Double, start: Date, end: Date) async throws {
+    private func metadata(_ sync: HealthSync) -> [String: Any] {
+        [HKMetadataKeySyncIdentifier: sync.id, HKMetadataKeySyncVersion: sync.version]
+    }
+
+    func addDistance(_ meters: Double, start: Date, end: Date, sync: HealthSync) async throws {
         guard let builder, allowed(distanceType) else { return }
-        let sample = HKQuantitySample(type: distanceType, quantity: HKQuantity(unit: .meter(), doubleValue: meters), start: start, end: end)
+        let sample = HKQuantitySample(type: distanceType, quantity: HKQuantity(unit: .meter(), doubleValue: meters),
+                                      start: start, end: end, metadata: metadata(sync))
         try await builder.addSamples([sample])
     }
 
-    func addExternalID(_ id: String) async throws {
-        try await builder?.addMetadata([HKMetadataKeyExternalUUID: id, HKMetadataKeyIndoorWorkout: false])
+    func addIdentity(externalID: String, sync: HealthSync) async throws {
+        try await builder?.addMetadata(metadata(sync).merging([HKMetadataKeyExternalUUID: externalID, HKMetadataKeyIndoorWorkout: false]) { a, _ in a })
     }
 
     func finish(at end: Date) async throws {
@@ -54,7 +59,7 @@ final class HealthWriter: WorkoutSink {
 
     func discard() { builder?.discardWorkout() }
 
-    func addRoute(_ route: [RoutePoint]) async throws {
+    func addRoute(_ route: [RoutePoint], sync: HealthSync) async throws {
         guard let workout, allowed(HKSeriesType.workoutRoute()) else { throw HKError(.errorAuthorizationDenied) }
         let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
         let locations = route.map {
@@ -64,6 +69,6 @@ final class HealthWriter: WorkoutSink {
         for start in stride(from: 0, to: locations.count, by: 500) {
             try await routeBuilder.insertRouteData(Array(locations[start..<min(start + 500, locations.count)]))
         }
-        _ = try await routeBuilder.finishRoute(with: workout, metadata: nil)
+        _ = try await routeBuilder.finishRoute(with: workout, metadata: metadata(sync))
     }
 }

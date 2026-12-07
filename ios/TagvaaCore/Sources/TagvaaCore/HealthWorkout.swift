@@ -38,22 +38,32 @@ public func healthWorkout(_ d: DecodedOuting, _ a: OutingAnalysis) -> HealthWork
 /// Where a workout is written: HealthKit in the app, a fake in tests.
 public protocol WorkoutSink: AnyObject {
     func begin(at start: Date) async throws
-    func addDistance(_ meters: Double, start: Date, end: Date) async throws
-    func addExternalID(_ id: String) async throws
+    func addDistance(_ meters: Double, start: Date, end: Date, sync: HealthSync) async throws
+    func addIdentity(externalID: String, sync: HealthSync) async throws
     func finish(at end: Date) async throws
     func discard()
-    func addRoute(_ route: [RoutePoint]) async throws
+    func addRoute(_ route: [RoutePoint], sync: HealthSync) async throws
+}
+
+/// Health's sync identifier and version for one saved object.
+public struct HealthSync: Equatable, Sendable {
+    public var id: String
+    public var version: Int
 }
 
 public enum HealthSaveResult: Equatable, Sendable { case saved, savedWithoutRoute }
 
 /// Saves the workout with `tagvaa-<outing>` as its external id. Once finished it is saved: a route that fails
-/// to go in loses only the route. A failure before then discards what was begun.
-public func saveWorkout(_ w: HealthWorkout, outing: String, to sink: WorkoutSink) async throws -> HealthSaveResult {
+/// to go in loses only the route. A failure before then discards what was begun. The workout, its distance and
+/// its route carry sync identifiers from the outing, versioned by the save time in milliseconds, so Health
+/// replaces an earlier save of the same outing (after a reinstall, say) instead of keeping both.
+public func saveWorkout(_ w: HealthWorkout, outing: String, savedAt: Date = Date(), to sink: WorkoutSink) async throws -> HealthSaveResult {
+    let version = Int(savedAt.timeIntervalSince1970 * 1000)
+    let sync = { (suffix: String) in HealthSync(id: "tagvaa-" + outing + suffix, version: version) }
     do {
         try await sink.begin(at: w.start)
-        if w.meters > 0 { try await sink.addDistance(w.meters, start: w.start, end: w.end) }
-        try await sink.addExternalID("tagvaa-" + outing)
+        if w.meters > 0 { try await sink.addDistance(w.meters, start: w.start, end: w.end, sync: sync("-distance")) }
+        try await sink.addIdentity(externalID: "tagvaa-" + outing, sync: sync(""))
         try await sink.finish(at: w.end)
     } catch {
         sink.discard()
@@ -61,7 +71,7 @@ public func saveWorkout(_ w: HealthWorkout, outing: String, to sink: WorkoutSink
     }
     guard !w.route.isEmpty else { return .saved }
     do {
-        try await sink.addRoute(w.route)
+        try await sink.addRoute(w.route, sync: sync("-route"))
     } catch {
         return .savedWithoutRoute
     }
