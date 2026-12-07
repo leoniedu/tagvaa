@@ -9,6 +9,8 @@ options:
 packages:
   RecorderCore:
     path: RecorderCore
+  TagvaaCore:
+    path: TagvaaCore
 
 targets:
   TagRecorder:
@@ -38,11 +40,56 @@ targets:
       - package: RecorderCore
         product: RecorderCore
 
+  Tagvaa:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Tagvaa
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.eleon.tagvaa
+        # Not Tagvaa: TagRecorder's product is tagvaa.app, and the two would
+        # collide on a case-insensitive disk. The name people see is in Info.plist.
+        PRODUCT_NAME: TagvaaApp
+        INFOPLIST_FILE: Tagvaa/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Tagvaa/Tagvaa.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: YES
+        # The Mac build is the same app (same bundle id, same Sign in with Apple).
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        "MACOSX_DEPLOYMENT_TARGET[sdk=macosx*]": "14.0"
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 994QVUGPX7
+        TAGVAA_PRIVACY_URL: https://tagvaa.invalid/privacy
+      configs:
+        Debug:
+          # `wrangler dev` on this Mac.
+          TAGVAA_SERVICE_SCHEME: http
+          TAGVAA_SERVICE_HOST: localhost:8787
+        Release:
+          # The author sets the deployed host here.
+          TAGVAA_SERVICE_SCHEME: https
+          TAGVAA_SERVICE_HOST: tagvaa.invalid
+    dependencies:
+      - package: TagvaaCore
+        product: TagvaaCore
+
 schemes:
   TagRecorder:
     build:
       targets:
         TagRecorder: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  Tagvaa:
+    build:
+      targets:
+        Tagvaa: all
     run:
       config: Debug
     archive:

@@ -11,15 +11,19 @@ UNSIGNED := CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=
 project:
 	xcodegen generate
 
-## Recording logic (no Tag, phone or simulator needed).
+## Recording logic and the tagvaa app's core (no Tag, phone or simulator needed;
+## TagvaaCore also runs test/host/tag_sim and service/test/serve.js under Bun).
 test:
 	cd RecorderCore && swift test
+	cd TagvaaCore && swift test
 
 ## Compile the app here without the iOS platform: unsigned Mac Catalyst build,
 ## in its own derived data so it never replaces the app Xcode runs.
 build: check-project
-	xcodebuild -project TagRecorder.xcodeproj -scheme TagRecorder -destination '$(DEST)' \
-		-derivedDataPath $(DERIVED) $(UNSIGNED) build -quiet
+	for scheme in TagRecorder Tagvaa; do \
+		xcodebuild -project TagRecorder.xcodeproj -scheme $$scheme -destination '$(DEST)' \
+			-derivedDataPath $(DERIVED) $(UNSIGNED) build -quiet || exit 1; \
+	done
 
 ## Does the committed project still match project.yml?
 check-project:

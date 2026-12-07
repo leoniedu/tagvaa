@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>tagvaa</string>
+    <string>TagRecorder</string>
     <!-- Hand-written plist: without this key App Store Connect rejects the upload
          ("does not contain a bundle executable"), as learned in YachtVAA. -->
     <key>CFBundleExecutable</key>
