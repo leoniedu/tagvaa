@@ -61,8 +61,9 @@ on sign-out and account deletion.
   then reads "Salvo no Saúde".
 - This phone keeps the outings it saved, per team, in defaults. Unticking
   later leaves the workout; the paddler removes it in Saúde.
-- Distance goes in as paddle-sports distance on iOS 18 and later; on iOS 17
-  the workout is saved without distance (the route still goes in).
+- Distance goes in as paddle-sports distance, a Health type that needs iOS 18,
+  so the app's minimum moves from iOS 17 to iOS 18. Every iPhone that runs
+  iOS 17 also runs iOS 18, so no one is left out.
 - What goes into the workout (start, end, metres, route points) is a pure
   function in the core, tested there; the HealthKit calls are in the app.
 - Write-only permission (workouts, distance, route), asked on the first tap.
