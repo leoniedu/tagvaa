@@ -84,8 +84,11 @@ struct OutingView: View {
                 }
             }
             HStack {
-                if let me = model.me, !current.crew.contains(me) {
-                    Button("Eu estava") { set(me, true) }.buttonStyle(.borderedProminent)
+                if let me = model.me {
+                    Toggle(isOn: Binding(get: { current.crew.contains(me) }, set: { set(me, $0) })) {
+                        Label("Eu estava", systemImage: current.crew.contains(me) ? "checkmark.circle.fill" : "circle")
+                    }
+                    .toggleStyle(.button)
                 }
                 Button { addingCrew = true } label: { Label("Adicionar", systemImage: "person.badge.plus") }
                     .buttonStyle(.bordered)

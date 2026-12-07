@@ -51,4 +51,74 @@ final class HealthWorkoutTests: XCTestCase {
         let d = outing((0..<60).map { second($0, fix: false) })
         XCTAssertEqual(healthWorkout(d, analyse(d)).route, [])
     }
+
+    func testSpanLeavesOutTransport() {
+        let s = (0..<60).map { second($0, transport: true) } + (60..<180).map { second($0) }
+            + (180..<240).map { second($0, transport: true) }
+        let d = outing(s)
+        let w = healthWorkout(d, analyse(d))
+        XCTAssertEqual(w.start, date(t0 + 60))
+        XCTAssertEqual(w.end, date(t0 + 179))
+    }
+
+    func testAllTransportKeepsTheOutingSpan() {
+        let d = outing((0..<60).map { second($0, transport: true) })
+        let a = analyse(d)
+        let w = healthWorkout(d, a)
+        XCTAssertEqual([w.start, w.end], [date(a.start), date(a.end)])
+    }
+
+    final class Sink: WorkoutSink {
+        var calls: [String] = []
+        var failAt: String?
+        func step(_ name: String) throws {
+            calls.append(name)
+            if name == failAt { throw HealthTestError.denied }
+        }
+        func begin(at start: Date) async throws { try step("begin") }
+        func addDistance(_ meters: Double, start: Date, end: Date) async throws { try step("distance \(Int(meters))") }
+        func addExternalID(_ id: String) async throws { try step("id \(id)") }
+        func finish(at end: Date) async throws { try step("finish") }
+        func discard() { calls.append("discard") }
+        func addRoute(_ route: [RoutePoint]) async throws { try step("route \(route.count)") }
+    }
+
+    enum HealthTestError: Error { case denied }
+
+    func workout(meters: Double = 500, points: Int = 3) -> HealthWorkout {
+        HealthWorkout(start: date(t0), end: date(t0 + 600), meters: meters,
+                      route: (0..<points).map { RoutePoint(lat: 0, lon: 0, time: date(t0 + UInt32($0))) })
+    }
+
+    func testSavesTheWorkoutThenItsRoute() async throws {
+        let sink = Sink()
+        let r = try await saveWorkout(workout(), outing: "01", to: sink)
+        XCTAssertEqual(r, .saved)
+        XCTAssertEqual(sink.calls, ["begin", "distance 500", "id tagvaa-01", "finish", "route 3"])
+    }
+
+    func testARouteThatFailsKeepsTheWorkout() async throws {
+        let sink = Sink()
+        sink.failAt = "route 3"
+        let r = try await saveWorkout(workout(), outing: "01", to: sink)
+        XCTAssertEqual(r, .savedWithoutRoute)
+        XCTAssertFalse(sink.calls.contains("discard"))
+    }
+
+    func testAFailureBeforeFinishingDiscards() async throws {
+        let sink = Sink()
+        sink.failAt = "distance 500"
+        do {
+            _ = try await saveWorkout(workout(), outing: "01", to: sink)
+            XCTFail("saved")
+        } catch {}
+        XCTAssertEqual(sink.calls, ["begin", "distance 500", "discard"])
+    }
+
+    func testNoDistanceOrRouteWhenThereIsNone() async throws {
+        let sink = Sink()
+        let r = try await saveWorkout(workout(meters: 0, points: 0), outing: "02", to: sink)
+        XCTAssertEqual(r, .saved)
+        XCTAssertEqual(sink.calls, ["begin", "id tagvaa-02", "finish"])
+    }
 }

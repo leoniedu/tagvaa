@@ -101,6 +101,7 @@ final class AppModel: ObservableObject {
         guard case .ready(let c) = s else {
             stopSync()
             context = nil
+            (memberNames, healthSaved) = ([:], [])
             store = nil
             feed = nil
             syncer = nil
@@ -115,8 +116,8 @@ final class AppModel: ObservableObject {
                 syncer = Syncer(client: client, store: store, feed: feed, context: c)
                 (pendingUploads, tagsWithWork) = (0, [])
                 teamTags = Set(UserDefaults.standard.stringArray(forKey: teamTagsKey(c.team)) ?? [])
-                memberNames = UserDefaults.standard.dictionary(forKey: memberNamesKey(c.team)) as? [String: String] ?? [:]
-                healthSaved = Set(UserDefaults.standard.stringArray(forKey: healthSavedKey(c.team)) ?? [])
+                memberNames = account.cachedMemberNames(c.team)
+                healthSaved = account.healthSaved(c.team)
             } catch {
                 return show(error)
             }
@@ -137,12 +138,10 @@ final class AppModel: ObservableObject {
     }
 
     private func teamTagsKey(_ team: String) -> String { "teamTags." + team }
-    private func memberNamesKey(_ team: String) -> String { "memberNames." + team }
-    private func healthSavedKey(_ team: String) -> String { "healthSaved." + team }
 
     private func setMemberNames(_ names: [String: String]) {
         memberNames = names
-        if let c = context { UserDefaults.standard.set(names, forKey: memberNamesKey(c.team)) }
+        if let c = context { account.cacheMemberNames(c.team, names) }
     }
 
     private func setTeamTags(_ tags: Set<String>) {
@@ -201,10 +200,14 @@ final class AppModel: ObservableObject {
 
     /// Saves an outing to Apple Health; only on the paddler's tap.
     func saveToHealth(_ w: HealthWorkout, outing: String) async {
+        guard let c = context else { return }
         do {
-            try await HealthWriter.shared.save(w, outing: outing)
-            healthSaved.insert(outing)
-            if let c = context { UserDefaults.standard.set(healthSaved.sorted(), forKey: healthSavedKey(c.team)) }
+            let result = try await HealthWriter.save(w, outing: outing)
+            account.markHealthSaved(c.team, outing: outing)
+            healthSaved = account.healthSaved(c.team)
+            if result == .savedWithoutRoute {
+                message = "Salvo no Saúde, sem o trajeto: o tagvaa não tem permissão para trajetos. Ative em Ajustes › Saúde › Acesso a Dados e Dispositivos."
+            }
         } catch let e as HKError where e.code == .errorAuthorizationDenied {
             message = "O tagvaa não tem permissão para salvar no Saúde. Ative em Ajustes › Saúde › Acesso a Dados e Dispositivos."
         } catch {

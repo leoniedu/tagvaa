@@ -80,6 +80,30 @@ public final class Account {
                     canClaim: t.role == "admin" && k.adminKey != nil)
     }
 
+    static let namesPrefix = "memberNames."
+    static let healthPrefix = "healthSaved."
+
+    /// The team's member names (user id to name) as last read, for reading crews offline.
+    public func cachedMemberNames(_ team: String) -> [String: String] {
+        defaults.dictionary(forKey: Self.namesPrefix + team) as? [String: String] ?? [:]
+    }
+
+    public func cacheMemberNames(_ team: String, _ names: [String: String]) { defaults.set(names, forKey: Self.namesPrefix + team) }
+
+    /// The team's outings this phone saved to Apple Health.
+    public func healthSaved(_ team: String) -> Set<String> { Set(defaults.stringArray(forKey: Self.healthPrefix + team) ?? []) }
+
+    public func markHealthSaved(_ team: String, outing: String) {
+        defaults.set(healthSaved(team).union([outing]).sorted(), forKey: Self.healthPrefix + team)
+    }
+
+    private func forgetCaches(team: String?) {
+        let keys = defaults.dictionaryRepresentation().keys
+        for key in keys where key.hasPrefix(Self.namesPrefix) || key.hasPrefix(Self.healthPrefix) {
+            if team == nil || key == Self.namesPrefix + team! || key == Self.healthPrefix + team! { defaults.removeObject(forKey: key) }
+        }
+    }
+
     /// The signed-in user's id on the service, kept from sign-in until sign-out or account deletion.
     public var userId: String? { defaults.string(forKey: Self.userKey) }
 
@@ -226,6 +250,7 @@ public final class Account {
     public func deleteTeam(_ c: TeamContext) async throws {
         try await client.deleteTeam(c.team)
         try keys.remove(team: c.team)
+        forgetCaches(team: c.team)
         if current == c.team { current = nil }
     }
 
@@ -239,6 +264,7 @@ public final class Account {
         try keys.setToken(nil)
         current = nil
         defaults.removeObject(forKey: Self.userKey)
+        forgetCaches(team: nil)
     }
 
     /// Signs out on the service when it can; the keys stay.

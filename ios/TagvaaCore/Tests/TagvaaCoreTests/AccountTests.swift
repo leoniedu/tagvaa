@@ -300,6 +300,33 @@ final class AccountTests: XCTestCase {
         XCTAssertNotEqual(a, b)
     }
 
+    func testDeletingTheTeamForgetsNamesAndHealthSaves() async throws {
+        let a = try await device("a")
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        a.cacheMemberNames(c.team, ["u1": "Ana"])
+        a.markHealthSaved(c.team, outing: "01")
+        XCTAssertEqual(a.cachedMemberNames(c.team), ["u1": "Ana"])
+        XCTAssertEqual(a.healthSaved(c.team), ["01"])
+        try await a.deleteTeam(c)
+        XCTAssertEqual(a.cachedMemberNames(c.team), [:])
+        XCTAssertEqual(a.healthSaved(c.team), [])
+    }
+
+    func testDeletingTheAccountForgetsEveryTeamsNamesAndHealthSaves() async throws {
+        let defaults = freshDefaults()
+        let a = Account(client: ServiceClient(baseURL: svc.baseURL), keys: MemoryKeyStore(), defaults: defaults)
+        try await a.signIn(identityToken: svc.appleToken("a"))
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        a.cacheMemberNames(c.team, ["u1": "Ana"])
+        a.cacheMemberNames("an-old-team", ["u2": "Bia"])
+        a.markHealthSaved("an-old-team", outing: "02")
+        try await a.deleteAccount()
+        XCTAssertEqual(a.cachedMemberNames(c.team), [:])
+        XCTAssertEqual(a.cachedMemberNames("an-old-team"), [:])
+        XCTAssertEqual(a.healthSaved("an-old-team"), [])
+        XCTAssertFalse(defaults.dictionaryRepresentation().keys.contains { $0.hasPrefix("memberNames.") || $0.hasPrefix("healthSaved.") })
+    }
+
     func testDeleteAccountClearsUserId() async throws {
         let a = try await device("a")
         XCTAssertNotNil(a.userId)

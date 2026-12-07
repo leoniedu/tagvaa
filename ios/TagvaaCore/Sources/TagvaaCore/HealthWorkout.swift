@@ -20,10 +20,50 @@ public struct HealthWorkout: Equatable, Sendable {
     public var route: [RoutePoint]
 }
 
-/// The outing's span and distance from its analysis; the route is every fix while not in transport, in time order.
+/// The outing's span without the transport at either end, its distance from the analysis, and the route: every
+/// fix while not in transport, in time order. An outing that is all transport keeps the analysis span.
 public func healthWorkout(_ d: DecodedOuting, _ a: OutingAnalysis) -> HealthWorkout {
     let date = { (utc: UInt32) in Date(timeIntervalSince1970: TimeInterval(utc)) }
-    let route = d.seconds.filter { $0.fix && !$0.transport }.sorted { $0.utc < $1.utc }
-        .map { RoutePoint(lat: $0.lat, lon: $0.lon, time: date($0.utc)) }
-    return HealthWorkout(start: date(a.start), end: date(a.end), meters: a.distance, route: route)
+    let seconds = d.seconds.sorted { $0.utc < $1.utc }
+    let afloat = seconds.filter { !$0.transport }
+    var (start, end) = (a.start, a.end)
+    if let first = afloat.first, let last = afloat.last {
+        if seconds.first?.transport == true { start = first.utc }
+        if seconds.last?.transport == true { end = last.utc }
+    }
+    let route = afloat.filter(\.fix).map { RoutePoint(lat: $0.lat, lon: $0.lon, time: date($0.utc)) }
+    return HealthWorkout(start: date(start), end: date(end), meters: a.distance, route: route)
+}
+
+/// Where a workout is written: HealthKit in the app, a fake in tests.
+public protocol WorkoutSink: AnyObject {
+    func begin(at start: Date) async throws
+    func addDistance(_ meters: Double, start: Date, end: Date) async throws
+    func addExternalID(_ id: String) async throws
+    func finish(at end: Date) async throws
+    func discard()
+    func addRoute(_ route: [RoutePoint]) async throws
+}
+
+public enum HealthSaveResult: Equatable, Sendable { case saved, savedWithoutRoute }
+
+/// Saves the workout with `tagvaa-<outing>` as its external id. Once finished it is saved: a route that fails
+/// to go in loses only the route. A failure before then discards what was begun.
+public func saveWorkout(_ w: HealthWorkout, outing: String, to sink: WorkoutSink) async throws -> HealthSaveResult {
+    do {
+        try await sink.begin(at: w.start)
+        if w.meters > 0 { try await sink.addDistance(w.meters, start: w.start, end: w.end) }
+        try await sink.addExternalID("tagvaa-" + outing)
+        try await sink.finish(at: w.end)
+    } catch {
+        sink.discard()
+        throw error
+    }
+    guard !w.route.isEmpty else { return .saved }
+    do {
+        try await sink.addRoute(w.route)
+    } catch {
+        return .savedWithoutRoute
+    }
+    return .saved
 }
