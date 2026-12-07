@@ -9,6 +9,7 @@ struct OutingView: View {
     @State private var fitFile: URL?
     @State private var failure: String?
     @State private var saving = false
+    @State private var addingCrew = false
     @State private var workout: HealthWorkout?
     @State private var savingToHealth = false
 
@@ -16,14 +17,14 @@ struct OutingView: View {
     /// The outing as the list has it now, so ticks show as soon as they are written.
     private var current: ListedOuting { model.outings.first { $0.outing == listed.outing } ?? listed }
 
-    /// The team's members by name, then ids aboard who are no longer in the team.
-    private var crewRows: [(user: String, name: String, aboard: Bool)] {
-        let crew = Set(current.crew)
-        let members = model.memberNames.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-            .map { (user: $0.key, name: $0.value, aboard: crew.contains($0.key)) }
-        let former = current.crew.filter { model.memberNames[$0] == nil }
-            .map { (user: $0, name: model.memberNames.isEmpty ? "Membro" : "Ex-membro", aboard: true) }
-        return members + former
+    /// Who was aboard, by name; ids no longer in the team last.
+    private var crewRows: [(user: String, name: String)] {
+        let unknown = model.memberNames.isEmpty ? "Membro" : "Ex-membro"
+        return current.crew.map { (user: $0, name: model.memberNames[$0] ?? unknown) }
+            .sorted { a, b in
+                let (ka, kb) = (model.memberNames[a.user] == nil, model.memberNames[b.user] == nil)
+                return ka != kb ? !ka : a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+            }
     }
 
     var body: some View {
@@ -68,25 +69,38 @@ struct OutingView: View {
     private var crewSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Quem estava no barco").font(.headline)
+            if crewRows.isEmpty { Text("Ninguém marcado ainda.").foregroundStyle(.secondary) }
             ForEach(crewRows, id: \.user) { row in
-                Button {
-                    saving = true
-                    Task {
-                        await model.setAboard(listed.outing, user: row.user, !row.aboard)
-                        saving = false
+                HStack {
+                    Text(row.name + (row.user == model.me ? " (você)" : ""))
+                    Spacer()
+                    Button {
+                        set(row.user, false)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                     }
-                } label: {
-                    HStack {
-                        Image(systemName: row.aboard ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(row.aboard ? Color.accentColor : .secondary)
-                        Text(row.name + (row.user == model.me ? " (você)" : ""))
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Tirar \(row.name)")
                 }
-                .buttonStyle(.plain)
-                .disabled(saving)
             }
+            HStack {
+                if let me = model.me, !current.crew.contains(me) {
+                    Button("Eu estava") { set(me, true) }.buttonStyle(.borderedProminent)
+                }
+                Button { addingCrew = true } label: { Label("Adicionar", systemImage: "person.badge.plus") }
+                    .buttonStyle(.bordered)
+            }
+            .padding(.top, 4)
+        }
+        .disabled(saving)
+        .sheet(isPresented: $addingCrew) { CrewPicker(outing: listed.outing).environmentObject(model) }
+    }
+
+    private func set(_ user: String, _ aboard: Bool) {
+        saving = true
+        Task {
+            await model.setAboard(listed.outing, user: user, aboard)
+            saving = false
         }
     }
 

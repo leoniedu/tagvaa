@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		395AC685A897ED3F3B76B078 /* HealthWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB4D9CEE30BA7EECB38D6C7 /* HealthWriter.swift */; };
+		3E218B56EC96C603F6AC38F3 /* CrewPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 895FC83D8FEE9F8DB8C03639 /* CrewPicker.swift */; };
 		4303D29B7CBD87925D12CC26 /* TeamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432E514A5F7EAA0800AF4FCE /* TeamView.swift */; };
 		51A548C740FC608BF874C722 /* KeychainKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6209B3569D8F128ECF8C71 /* KeychainKeyStore.swift */; };
 		51E1E5FB9D8DF6478B6CFB88 /* TagvaaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1DB52344E6878983D282C23 /* TagvaaApp.swift */; };
@@ -58,6 +59,7 @@
 		6D798E955CC596DDC5500DE8 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		736FE258FFD1330381DF81A4 /* BLETagLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLETagLink.swift; sourceTree = "<group>"; };
 		7948E4E598462A348E0908B0 /* RecorderCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RecorderCore; path = RecorderCore; sourceTree = SOURCE_ROOT; };
+		895FC83D8FEE9F8DB8C03639 /* CrewPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrewPicker.swift; sourceTree = "<group>"; };
 		8DA43B285B5FCA910B18AC64 /* HoldToStopButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldToStopButton.swift; sourceTree = "<group>"; };
 		90D19AA012B2C3333B81A984 /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
 		9A480E03402E9BE5BABAD0BA /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -107,6 +109,7 @@
 			isa = PBXGroup;
 			children = (
 				2C95194B0BCA4955998178D4 /* ClaimView.swift */,
+				895FC83D8FEE9F8DB8C03639 /* CrewPicker.swift */,
 				D6671F97BEDDB0DE9C873E2B /* JoinView.swift */,
 				ABC6B1933716FE44A18FFE6D /* NoTeamView.swift */,
 				22D8131E85911956EF3A0626 /* OutingCharts.swift */,
@@ -293,6 +296,7 @@
 				F6B652E39475CB880EFEE268 /* AppModel.swift in Sources */,
 				B2BD48A5939CC48CE2F6F88C /* BLECentral.swift in Sources */,
 				B2CC7CDEDDFAB9AFBA1E3569 /* ClaimView.swift in Sources */,
+				3E218B56EC96C603F6AC38F3 /* CrewPicker.swift in Sources */,
 				395AC685A897ED3F3B76B078 /* HealthWriter.swift in Sources */,
 				963EC784EC9B6752D25AF459 /* JoinView.swift in Sources */,
 				51A548C740FC608BF874C722 /* KeychainKeyStore.swift in Sources */,

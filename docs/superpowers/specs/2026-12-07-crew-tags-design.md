@@ -49,9 +49,12 @@ the boats record does).
 on sign-out and account deletion.
 
 **App.**
-- Outing screen: "Quem estava no barco", the team's members with a check each;
-  tapping toggles. Ids no longer in the team show as "Ex-membro" and stay until
-  someone unticks them.
+- Outing screen: "Quem estava no barco" lists only who was aboard, each with
+  a button to take them off. "Eu estava" adds me in one tap; "Adicionar" opens
+  a search of the team's members (any word of the name, case and accents
+  ignored), who paddles most often first. Ids no longer in the team show as
+  "Ex-membro" and stay until someone takes them off. (Changed 2026-12-07 at
+  the author's request: a checklist of a large club is unwieldy.)
 - Outing list: the crew's first names under the boat.
 
 **Apple Health.**
