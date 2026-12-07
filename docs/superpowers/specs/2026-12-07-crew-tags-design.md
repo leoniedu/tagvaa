@@ -13,7 +13,10 @@ lets a paddler keep their own outings (Apple Health).
 
 - Anyone in the team can tag anyone in the team on an outing, themselves
   included, and anyone can untag. No admin or coach is needed.
-- Optional: save one's own tagged outings to Apple Health.
+- Optional: a paddler saves an outing they were in to Apple Health, by a tap.
+  Being tagged by a teammate never puts anything in Health by itself.
+- A Health workout that duplicates a watch workout of the same session is left
+  as it is.
 
 ## Approaches
 
@@ -52,24 +55,31 @@ on sign-out and account deletion.
 - Outing list: the crew's first names under the boat.
 
 **Apple Health.**
-- Settings toggle, off by default: "Salvar no Saúde as saídas em que eu estou".
-- On, after each outing-list refresh: an outing whose crew includes me and that
-  this phone has not saved is saved as a workout (paddle sports, outdoor; start,
-  end, distance, route from the track; metadata external id
-  `tagvaa-<outing>`). One saved earlier that no longer includes me is deleted.
-- The saved set is kept per team in defaults. Turning the toggle off saves no
-  more and deletes nothing.
-- Which to save and delete is a pure function in the core, tested there; the
-  HealthKit calls are in the app.
-- Write-only permission: workouts, distance, route.
+- Outing screen, when I am in its crew: a "Salvar no Saúde" button. Tapping it
+  saves the outing as a workout (paddle sports, outdoor; start, end, distance,
+  route from the fixes; metadata external id `tagvaa-<outing>`); the button
+  then reads "Salvo no Saúde".
+- This phone keeps the outings it saved, per team, in defaults. Unticking
+  later leaves the workout; the paddler removes it in Saúde.
+- Distance goes in as paddle-sports distance on iOS 18 and later; on iOS 17
+  the workout is saved without distance (the route still goes in).
+- What goes into the workout (start, end, metres, route points) is a pure
+  function in the core, tested there; the HealthKit calls are in the app.
+- Write-only permission (workouts, distance, route), asked on the first tap.
 
 **Privacy page.** One paragraph: crew lists are sealed like everything else;
-Apple Health gets your outings only if you turn it on, and only on your phone.
+Apple Health gets an outing only when you tap "Salvar no Saúde", and only on
+your phone.
 
 ## Non-goals
 
-Seat positions, heart rate, reading from Health, Strava upload, notifications
-when tagged.
+Seat positions, Strava upload, notifications when tagged, saving to Health
+automatically.
+
+Later (agreed, postponed): read the paddler's heart rate from Health for the
+outing's time window and show it with speed and stroke rate, and put it in the
+FIT file. This replaces merging stroke rate into a watch workout, which
+HealthKit does not allow in a useful way.
 
 ## Left to the builder
 
