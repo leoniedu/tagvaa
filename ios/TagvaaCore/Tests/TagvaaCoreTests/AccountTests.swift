@@ -271,6 +271,34 @@ final class AccountTests: XCTestCase {
         XCTAssertNil(keys.token())
     }
 
+    func testOfflineRefreshKeepsTheLastReadyTeam() async throws {
+        let a = try await device("a")
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        svc.stop()
+        let offline = try await a.refresh()
+        XCTAssertEqual(offline, .ready(c))
+    }
+
+    func testOfflineWithoutAReadyTeamThrows() async throws {
+        let a = try await device("a")
+        svc.stop()
+        do {
+            _ = try await a.refresh()
+            XCTFail("no error")
+        } catch is URLError {}
+    }
+
+    func testOfflineAfterDeletingTheTeamThrows() async throws {
+        let a = try await device("a")
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        try await a.deleteTeam(c)
+        svc.stop()
+        do {
+            _ = try await a.refresh()
+            XCTFail("no error")
+        } catch is URLError {}
+    }
+
     func testNamesAreCapped() async throws {
         let a = try await device("a")
         await XCTAssertThrowsAsync(try await a.createTeam(name: String(repeating: "x", count: 61), memberName: "Ana"),

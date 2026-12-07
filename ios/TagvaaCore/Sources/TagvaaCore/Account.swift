@@ -29,6 +29,8 @@ public enum AccountError: Error, Equatable { case lastAdmin, nameTooLong }
 public final class Account {
     public static let nameMax = 60
     static let currentKey = "currentTeam"
+    /// The current team's last service entry (its name is sealed), for opening offline.
+    static let entryKey = "currentTeamEntry"
 
     public let client: ServiceClient
     private let keys: KeyStore
@@ -43,7 +45,23 @@ public final class Account {
 
     private var current: String? {
         get { defaults.string(forKey: Self.currentKey) }
-        set { defaults.set(newValue, forKey: Self.currentKey) }
+        set {
+            defaults.set(newValue, forKey: Self.currentKey)
+            if newValue == nil { defaults.removeObject(forKey: Self.entryKey) }
+        }
+    }
+
+    private func ready(_ t: TeamEntry, _ k: TeamKeys) -> TeamState {
+        defaults.set(try? JSONEncoder().encode(t), forKey: Self.entryKey)
+        return .ready(context(t, k))
+    }
+
+    /// Offline: the team this device was last ready in, if its keys are still here.
+    private func lastReady() throws -> TeamState? {
+        guard let cur = current, let data = defaults.data(forKey: Self.entryKey),
+              let t = try? JSONDecoder().decode(TeamEntry.self, from: data), t.team == cur,
+              let k = try stored(cur)?.keys else { return nil }
+        return .ready(context(t, k))
     }
 
     private func stored(_ team: String) throws -> StoredTeam? { try keys.teams().first { $0.keys.team == team } }
@@ -78,13 +96,21 @@ public final class Account {
         }
     }
 
+    /// The account's team state; offline, the team this device was last ready in.
     public func refresh() async throws -> TeamState {
-        guard let teams = try await serviceTeams() else { return .signedOut }
+        let teams: [TeamEntry]
+        do {
+            guard let t = try await serviceTeams() else { return .signedOut }
+            teams = t
+        } catch let e as URLError {
+            guard let last = try lastReady() else { throw e }
+            return last
+        }
         let stored = Dictionary(try keys.teams().map { ($0.keys.team, $0.keys) }, uniquingKeysWith: { a, _ in a })
         if let cur = current {
             if let t = teams.first(where: { $0.team == cur }) {
                 if t.pending { return .pending(cur) }
-                if let k = stored[cur] { return .ready(context(t, k)) }
+                if let k = stored[cur] { return ready(t, k) }
                 return .keysMissing
             }
             current = nil
@@ -93,7 +119,7 @@ public final class Account {
         let withKeys = approved.filter { stored[$0.team] != nil }
         if withKeys.count == 1 {
             current = withKeys[0].team
-            return .ready(context(withKeys[0], stored[withKeys[0].team]!))
+            return ready(withKeys[0], stored[withKeys[0].team]!)
         }
         if withKeys.count > 1 { return .pick(withKeys.map(\.team).sorted()) }
         if !approved.isEmpty { return .keysMissing }

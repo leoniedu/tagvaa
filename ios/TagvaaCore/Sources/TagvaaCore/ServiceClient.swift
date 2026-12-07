@@ -12,7 +12,7 @@ public struct ServiceError: Error, Equatable {
     }
 }
 
-public struct TeamEntry: Decodable, Equatable, Sendable {
+public struct TeamEntry: Codable, Equatable, Sendable {
     public var team: String
     public var role: String
     public var name: Data

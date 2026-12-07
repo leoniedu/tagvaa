@@ -2,7 +2,14 @@ import AuthenticationServices
 import Foundation
 import TagvaaCore
 
-/// The app's state for the whole process: the account, the team and, once ready, sync.
+/// What this phone saw of a team Tag on its last visit.
+struct TagSeen {
+    var hello: Hello
+    var lastSync: Date?
+    var keysMatch: Bool
+}
+
+/// The app's state for the whole process: the account, the team and, once ready, sync with Tags in range.
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
@@ -13,9 +20,30 @@ final class AppModel: ObservableObject {
     @Published var linkNeedsName = false
     @Published var message: String?
 
+    @Published var teamTags: Set<String> = []
+    @Published var boats: [BoatEntry] = []
+    @Published var outings: [ListedOuting] = []
+    @Published var tagSeen: [String: TagSeen] = [:]
+    @Published var syncLine: String?
+    @Published var unclaimed: [(UUID, String)] = []
+
     let client: ServiceClient
     let account: Account
     let privacyURL: URL?
+
+    private(set) var store: OutingStore?
+    private(set) var feed: OutingsFeed?
+    private var syncer: Syncer?
+    private var context: TeamContext?
+    private let ble = BLECentral()
+    private var planner = VisitPlanner()
+    private var loop: Task<Void, Never>?
+    private var active = false
+    private var claiming = false
+    private var lastUpload = Date.distantPast
+
+    static let tick: Duration = .seconds(5)
+    static let uploadRetry: TimeInterval = 30
 
     private init() {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -35,17 +63,152 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Each return to the foreground.
+    // MARK: - Foreground
+
+    /// Each return to the foreground: the team, its Tags and outings are refreshed, then scanning starts.
     func becameActive() async {
+        active = true
         do {
-            state = try await account.refresh()
+            await apply(try await account.refresh())
         } catch {
             show(error)
         }
     }
 
-    /// Leaving the foreground.
-    func resignedActive() {}
+    /// Leaving the foreground stops the loop, scanning and any connection.
+    func resignedActive() {
+        active = false
+        stopSync()
+        planner.reset()
+    }
+
+    /// A new team state; once ready, the team's store, list and sync.
+    func apply(_ s: TeamState) async {
+        state = s
+        guard case .ready(let c) = s else {
+            stopSync()
+            context = nil
+            store = nil
+            feed = nil
+            syncer = nil
+            return
+        }
+        if context != c {
+            stopSync()
+            do {
+                let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent("tagvaa").appendingPathComponent(c.team)
+                let store = try OutingStore(directory: dir)
+                let feed = OutingsFeed(client: client, store: store, team: c.team, keys: c.keys)
+                (self.store, self.feed, context) = (store, feed, c)
+                syncer = Syncer(client: client, store: store, feed: feed, context: c)
+                teamTags = Set(UserDefaults.standard.stringArray(forKey: teamTagsKey(c.team)) ?? [])
+            } catch {
+                return show(error)
+            }
+        }
+        if let tags = try? await client.tags(team: c.team) { setTeamTags(Set(tags.map(\.tag))) }
+        if let b = try? await account.boats(c) { boats = b }
+        await refreshOutings()
+        if active { startSync() }
+    }
+
+    private func teamTagsKey(_ team: String) -> String { "teamTags." + team }
+
+    private func setTeamTags(_ tags: Set<String>) {
+        teamTags = tags
+        if let c = context { UserDefaults.standard.set(tags.sorted(), forKey: teamTagsKey(c.team)) }
+    }
+
+    func refreshOutings() async {
+        guard let feed else { return }
+        try? await feed.refresh()
+        outings = feed.visible
+    }
+
+    // MARK: - Sync loop
+
+    private func startSync() {
+        guard loop == nil, syncer != nil else { return }
+        ble.start { [weak self] id in self?.planner.seen(id, at: Date()) }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.tick()
+                try? await Task.sleep(for: Self.tick)
+            }
+        }
+    }
+
+    private func stopSync() {
+        loop?.cancel()
+        loop = nil
+        ble.stop()
+        ble.disconnectAll()
+        syncLine = nil
+        unclaimed = []
+    }
+
+    private func tick() async {
+        guard active, !claiming, let syncer else { return }
+        unclaimed = planner.unclaimed(at: Date()).map { ($0.id, $0.tag) }
+        if let id = planner.next(at: Date(), hasWork: { syncer.hasUnconfirmed(tag: $0) }) {
+            await visit(id, syncer)
+            await upload(syncer)
+        } else if pendingUploads > 0, Date().timeIntervalSince(lastUpload) >= Self.uploadRetry {
+            await upload(syncer)
+        }
+    }
+
+    private var pendingUploads: Int { store?.outings(in: .pulled).count ?? 0 }
+
+    func boatName(_ tag: String) -> String {
+        boats.first { $0.tag == tag }?.boat ?? "Tag " + String(tag.suffix(4))
+    }
+
+    private func visit(_ id: UUID, _ syncer: Syncer) async {
+        do {
+            let transport = try await ble.connect(id)
+            defer { ble.disconnect(id) }
+            let outcome = try await syncer.visit(TagSession(transport), teamTags: teamTags)
+            planner.visited(id, outcome, at: Date())
+            switch outcome {
+            case .synced(let h, let pulled, _):
+                tagSeen[h.tagId] = TagSeen(hello: h, lastSync: Date(), keysMatch: true)
+                if pulled > 0 { syncLine = "Sincronizando \(boatName(h.tagId)): \(pulled) \(pulled == 1 ? "saída" : "saídas")" }
+            case .keysDoNotMatch(let h):
+                tagSeen[h.tagId] = TagSeen(hello: h, lastSync: tagSeen[h.tagId]?.lastSync, keysMatch: false)
+            case .unclaimed, .foreign:
+                break
+            }
+        } catch {
+            planner.busy(id, at: Date())
+        }
+    }
+
+    private func upload(_ syncer: Syncer) async {
+        lastUpload = Date()
+        if pendingUploads > 0 { _ = await syncer.uploadPending() }
+        await refreshOutings()
+        let pending = pendingUploads
+        syncLine = pending == 0 ? nil : "\(pending) \(pending == 1 ? "envio pendente" : "envios pendentes")"
+    }
+
+    /// Claims an unclaimed Tag in range for the team; it syncs at once.
+    func claim(_ id: UUID, boat: String, boatClass: BoatClass) async throws {
+        guard case .ready(let c) = state else { return }
+        claiming = true
+        defer { claiming = false }
+        let transport = try await ble.connect(id)
+        defer { ble.disconnect(id) }
+        let h = try await claimTag(TagSession(transport), account: account, client: client, context: c, boat: boat,
+                                   boatClass: boatClass)
+        setTeamTags(teamTags.union([h.tagId]))
+        planner.visited(id, .synced(h, pulled: 0, confirmed: 0), at: .distantPast)
+        unclaimed.removeAll { $0.0 == id }
+        if let b = try? await account.boats(c) { boats = b }
+    }
+
+    // MARK: - Sign-in and links
 
     func signIn(_ credential: ASAuthorizationAppleIDCredential) async {
         guard let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
@@ -76,8 +239,8 @@ final class AppModel: ObservableObject {
         do {
             switch try await account.openLink(link) {
             case .restored(let s):
-                state = s
                 pendingLink = nil
+                await apply(s)
             case .refused:
                 pendingLink = nil
                 message = "Este link é de outra equipe; esta versão do app trabalha com uma equipe só."

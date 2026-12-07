@@ -15,6 +15,7 @@
 		861A33FEF1FDD17A1556E1D1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9A480E03402E9BE5BABAD0BA /* Assets.xcassets */; };
 		9895D4E4F65C0EB9C9FB85AC /* BLETagLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 736FE258FFD1330381DF81A4 /* BLETagLink.swift */; };
 		A5F5BA2097CE53959B45F1F8 /* RecordingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1EFDAFE2109BB6026A8569F /* RecordingsView.swift */; };
+		B2BD48A5939CC48CE2F6F88C /* BLECentral.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD3E17D166802599A264BD3 /* BLECentral.swift */; };
 		B57A2FE696CFC799F2113A61 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4DB0E1082E093B6018810FC5 /* Assets.xcassets */; };
 		B880BBD8DD7A1FA51C53FCCE /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4056DC9F86A80C8625A2A145 /* AppModel.swift */; };
 		C6C5D617E9CF0F615E293610 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D798E955CC596DDC5500DE8 /* RootView.swift */; };
@@ -27,6 +28,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0DD3E17D166802599A264BD3 /* BLECentral.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLECentral.swift; sourceTree = "<group>"; };
 		14C69577ECEAF58DB968CD22 /* Tagvaa.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tagvaa.entitlements; sourceTree = "<group>"; };
 		1ADDF549CEE3BD792D5269CA /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		298C169E739238468452EDE2 /* PhoneGPS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGPS.swift; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 			children = (
 				442B82FE385FBA986C181003 /* AppModel.swift */,
 				4DB0E1082E093B6018810FC5 /* Assets.xcassets */,
+				0DD3E17D166802599A264BD3 /* BLECentral.swift */,
 				B93E9FA24BCC267F28A075A5 /* Info.plist */,
 				AD6209B3569D8F128ECF8C71 /* KeychainKeyStore.swift */,
 				14C69577ECEAF58DB968CD22 /* Tagvaa.entitlements */,
@@ -258,6 +261,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F6B652E39475CB880EFEE268 /* AppModel.swift in Sources */,
+				B2BD48A5939CC48CE2F6F88C /* BLECentral.swift in Sources */,
 				51A548C740FC608BF874C722 /* KeychainKeyStore.swift in Sources */,
 				C6C5D617E9CF0F615E293610 /* RootView.swift in Sources */,
 				626DA58601420DEA9638C3FC /* SignInView.swift in Sources */,
