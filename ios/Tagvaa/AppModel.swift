@@ -41,6 +41,10 @@ final class AppModel: ObservableObject {
     private var active = false
     private var claiming = false
     private var lastUpload = Date.distantPast
+    private var pendingUploads = 0
+    private var tagsWithWork: Set<String> = []
+    private var summarizing = false
+    private var laneTail: Task<Void, Never>?
 
     static let tick: Duration = .seconds(5)
     static let uploadRetry: TimeInterval = 30
@@ -100,6 +104,7 @@ final class AppModel: ObservableObject {
                 let feed = OutingsFeed(client: client, store: store, team: c.team, keys: c.keys)
                 (self.store, self.feed, context) = (store, feed, c)
                 syncer = Syncer(client: client, store: store, feed: feed, context: c)
+                (pendingUploads, tagsWithWork) = (0, [])
                 teamTags = Set(UserDefaults.standard.stringArray(forKey: teamTagsKey(c.team)) ?? [])
             } catch {
                 return show(error)
@@ -108,6 +113,7 @@ final class AppModel: ObservableObject {
         if let tags = try? await client.tags(team: c.team) { setTeamTags(Set(tags.map(\.tag))) }
         if let b = try? await account.boats(c) { boats = b }
         await refreshOutings()
+        await countWork()
         if active { startSync() }
     }
 
@@ -123,10 +129,45 @@ final class AppModel: ObservableObject {
         if let c = context { UserDefaults.standard.set(tags.sorted(), forKey: teamTagsKey(c.team)) }
     }
 
+    /// The store, feed and syncer are not thread-safe, and their async methods run off the main actor:
+    /// every use goes through this one lane, in call order.
+    private func inLane<T>(_ op: @escaping () async throws -> T) async throws -> T {
+        let previous = laneTail
+        let task = Task { () async throws -> T in
+            await previous?.value
+            return try await op()
+        }
+        laneTail = Task { _ = try? await task.value }
+        return try await task.value
+    }
+
+    /// The team's outing list; then outings without a current summary are analysed in the background.
     func refreshOutings() async {
         guard let feed else { return }
-        try? await feed.refresh()
-        outings = feed.visible
+        guard let (visible, todo) = try? await inLane({ () async -> ([ListedOuting], [String]) in
+            try? await feed.refresh()
+            return (feed.visible, feed.needsSummary())
+        }) else { return }
+        outings = visible
+        summarize(todo, feed)
+    }
+
+    private func summarize(_ todo: [String], _ feed: OutingsFeed) {
+        guard !summarizing, active, !todo.isEmpty else { return }
+        summarizing = true
+        Task {
+            for outing in todo where active {
+                _ = try? await inLane { try await feed.open(outing) }
+            }
+            if let visible = try? await inLane({ feed.visible }) { outings = visible }
+            summarizing = false
+        }
+    }
+
+    /// Decodes and analyses an outing for the outing screen.
+    func openOuting(_ outing: String) async throws -> (DecodedOuting, OutingAnalysis) {
+        guard let feed else { throw TagError.closed }
+        return try await inLane { try await feed.open(outing) }
     }
 
     // MARK: - Sync loop
@@ -154,7 +195,8 @@ final class AppModel: ObservableObject {
     private func tick() async {
         guard active, !claiming, let syncer else { return }
         unclaimed = planner.unclaimed(at: Date()).map { ($0.id, $0.tag) }
-        if let id = planner.next(at: Date(), hasWork: { syncer.hasUnconfirmed(tag: $0) }) {
+        let work = tagsWithWork
+        if let id = planner.next(at: Date(), hasWork: { work.contains($0) }) {
             await visit(id, syncer)
             await upload(syncer)
         } else if pendingUploads > 0, Date().timeIntervalSince(lastUpload) >= Self.uploadRetry {
@@ -162,7 +204,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private var pendingUploads: Int { store?.outings(in: .pulled).count ?? 0 }
+    /// Outings waiting for upload, and Tags with uploads to confirm, read in the lane.
+    private func countWork() async {
+        guard let store, let counts = try? await inLane({ () -> (Int, Set<String>) in
+            (store.outings(in: .pulled).count, Set(store.outings(in: .uploaded).map(\.tag)))
+        }) else { return }
+        (pendingUploads, tagsWithWork) = counts
+    }
 
     func boatName(_ tag: String) -> String {
         boats.first { $0.tag == tag }?.boat ?? "Tag " + String(tag.suffix(4))
@@ -172,7 +220,8 @@ final class AppModel: ObservableObject {
         do {
             let transport = try await ble.connect(id)
             defer { ble.disconnect(id) }
-            let outcome = try await syncer.visit(TagSession(transport), teamTags: teamTags)
+            let tags = teamTags
+            let outcome = try await inLane { try await syncer.visit(TagSession(transport), teamTags: tags) }
             planner.visited(id, outcome, at: Date())
             switch outcome {
             case .synced(let h, let pulled, _):
@@ -190,8 +239,10 @@ final class AppModel: ObservableObject {
 
     private func upload(_ syncer: Syncer) async {
         lastUpload = Date()
-        if pendingUploads > 0 { _ = await syncer.uploadPending() }
+        await countWork()
+        if pendingUploads > 0 { _ = try? await inLane { await syncer.uploadPending() } }
         await refreshOutings()
+        await countWork()
         let pending = pendingUploads
         syncLine = pending == 0 ? nil : "\(pending) \(pending == 1 ? "envio pendente" : "envios pendentes")"
     }

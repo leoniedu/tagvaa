@@ -11,7 +11,7 @@ struct RootView: View {
                 SignInView()
             case .ready(let c):
                 TabView {
-                    Text("Saídas")
+                    OutingsView()
                         .tabItem { Label("Saídas", systemImage: "list.bullet") }
                     TeamView(context: c)
                         .tabItem { Label("Equipe", systemImage: "person.3") }
