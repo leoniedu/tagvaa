@@ -66,6 +66,8 @@ struct OutingsView: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(model.boatName(o.tag)).font(.headline)
+                let crew = model.crewLine(o.crew)
+                if !crew.isEmpty { Text(crew).font(.subheadline).lineLimit(1) }
                 if let s = o.summary { Text(Format.time(s.start)).foregroundStyle(.secondary) }
             }
             Spacer()

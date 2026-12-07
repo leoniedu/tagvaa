@@ -8,14 +8,28 @@ struct OutingView: View {
     @State private var analysis: OutingAnalysis?
     @State private var fitFile: URL?
     @State private var failure: String?
+    @State private var saving = false
 
     private var boat: BoatEntry? { model.boats.first { $0.tag == listed.tag } }
+    /// The outing as the list has it now, so ticks show as soon as they are written.
+    private var current: ListedOuting { model.outings.first { $0.outing == listed.outing } ?? listed }
+
+    /// The team's members by name, then ids aboard who are no longer in the team.
+    private var crewRows: [(user: String, name: String, aboard: Bool)] {
+        let crew = Set(current.crew)
+        let members = model.memberNames.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
+            .map { (user: $0.key, name: $0.value, aboard: crew.contains($0.key)) }
+        let former = current.crew.filter { model.memberNames[$0] == nil }
+            .map { (user: $0, name: model.memberNames.isEmpty ? "Membro" : "Ex-membro", aboard: true) }
+        return members + former
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let a = analysis {
                     header(a)
+                    crewSection
                     TrackMap(analysis: a).frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 12))
                     OutingCharts(analysis: a, rateValidated: boat?.boatClass == .OC6)
                     if let fitFile {
@@ -44,6 +58,31 @@ struct OutingView: View {
             HStack(spacing: 16) {
                 Text(Format.km(a.distance)).font(.headline)
                 if let v = a.averageSpeed { Text("média " + Format.kmh(v)).font(.headline) }
+            }
+        }
+    }
+
+    private var crewSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Quem estava no barco").font(.headline)
+            ForEach(crewRows, id: \.user) { row in
+                Button {
+                    saving = true
+                    Task {
+                        await model.setAboard(listed.outing, user: row.user, !row.aboard)
+                        saving = false
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: row.aboard ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(row.aboard ? Color.accentColor : .secondary)
+                        Text(row.name + (row.user == model.me ? " (você)" : ""))
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(saving)
             }
         }
     }

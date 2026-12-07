@@ -25,6 +25,8 @@ final class AppModel: ObservableObject {
     @Published var teamTags: Set<String> = []
     @Published var boats: [BoatEntry] = []
     @Published var outings: [ListedOuting] = []
+    /// The team's members, user id to name; kept per team so crews read offline.
+    @Published var memberNames: [String: String] = [:]
     @Published var tagSeen: [String: TagSeen] = [:]
     @Published var syncLine: String?
     /// Why Tags cannot be reached: Bluetooth off or not allowed.
@@ -110,12 +112,16 @@ final class AppModel: ObservableObject {
                 syncer = Syncer(client: client, store: store, feed: feed, context: c)
                 (pendingUploads, tagsWithWork) = (0, [])
                 teamTags = Set(UserDefaults.standard.stringArray(forKey: teamTagsKey(c.team)) ?? [])
+                memberNames = UserDefaults.standard.dictionary(forKey: memberNamesKey(c.team)) as? [String: String] ?? [:]
             } catch {
                 return show(error)
             }
         }
         if let tags = try? await client.tags(team: c.team) { setTeamTags(Set(tags.map(\.tag))) }
         if let b = try? await account.boats(c) { boats = b }
+        if let m = try? await account.members(c) {
+            setMemberNames(Dictionary(m.members.map { ($0.user, $0.name) }, uniquingKeysWith: { a, _ in a }))
+        }
         await refreshOutings()
         await countWork()
         if active { startSync() }
@@ -127,6 +133,12 @@ final class AppModel: ObservableObject {
     }
 
     private func teamTagsKey(_ team: String) -> String { "teamTags." + team }
+    private func memberNamesKey(_ team: String) -> String { "memberNames." + team }
+
+    private func setMemberNames(_ names: [String: String]) {
+        memberNames = names
+        if let c = context { UserDefaults.standard.set(names, forKey: memberNamesKey(c.team)) }
+    }
 
     private func setTeamTags(_ tags: Set<String>) {
         teamTags = tags
@@ -166,6 +178,26 @@ final class AppModel: ObservableObject {
             if let visible = try? await inLane({ feed.visible }) { outings = visible }
             summarizing = false
         }
+    }
+
+    /// The signed-in user's id.
+    var me: String? { account.userId }
+
+    /// Marks someone aboard an outing or not, then refreshes the list.
+    func setAboard(_ outing: String, user: String, _ aboard: Bool) async {
+        guard let feed else { return }
+        do {
+            try await inLane { try await feed.setAboard(outing, user: user, aboard) }
+        } catch {
+            show(error)
+        }
+        await refreshOutings()
+    }
+
+    /// First names of who was aboard, for the outing list; ids not in the team are left out.
+    func crewLine(_ crew: [String]) -> String {
+        crew.compactMap { memberNames[$0] }.map { String($0.split(separator: " ").first ?? Substring($0)) }
+            .sorted().joined(separator: ", ")
     }
 
     /// Decodes and analyses an outing for the outing screen.
