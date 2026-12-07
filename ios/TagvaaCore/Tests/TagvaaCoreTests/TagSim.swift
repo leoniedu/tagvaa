@@ -5,8 +5,8 @@ import XCTest
 /// The firmware's sync port, engine, block store and recorder (test/host/tag_sim.cpp) as a TagTransport.
 /// Its Tag id is 665544332211; its store has 128 blocks.
 final class TagSim: TagTransport {
-    let packets: AsyncStream<TagPacket>
-    private let continuation: AsyncStream<TagPacket>.Continuation
+    private(set) var packets: AsyncStream<TagPacket>
+    private var continuation: AsyncStream<TagPacket>.Continuation
     private let process = Process()
     private let input = Pipe(), output = Pipe()
     private var buffer = Data()
@@ -100,6 +100,17 @@ final class TagSim: TagTransport {
     func close() {
         closed = true
         continuation.finish()
+    }
+
+    /// The phone disconnected and connected again: the Tag forgets the session, the link gets a new stream
+    /// and `writes` starts over.
+    func reconnect() {
+        continuation.finish()
+        send("D")
+        (packets, continuation) = AsyncStream.makeStream(of: TagPacket.self)
+        closed = false
+        tamper = nil
+        writes = []
     }
 
     var wroteOps: [Op] { writes.compactMap { Op(rawValue: $0[$0.startIndex]) } }
