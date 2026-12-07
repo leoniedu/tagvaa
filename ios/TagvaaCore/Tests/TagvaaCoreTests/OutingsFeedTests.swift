@@ -17,6 +17,7 @@ final class OutingsFeedTests: XCTestCase {
     }
 
     override func tearDown() {
+        Interleave.beforeCrewPut = nil
         svc?.stop()
         if let dir { try? FileManager.default.removeItem(at: dir) }
     }
@@ -35,6 +36,24 @@ final class OutingsFeedTests: XCTestCase {
         if let summary { try await admin.putSummary(team: team, outing: outing, summary: sealedSummary(summary, outing)) }
         return (outing, body)
     }
+
+    /// b joins the admin's team and is approved; b's client and user id.
+    func member() async throws -> (client: ServiceClient, user: String) {
+        let b = ServiceClient(baseURL: svc.baseURL)
+        let user = try await b.signIn(identityToken: svc.appleToken("b"))
+        let url = try await admin.makeInvite(team: team)
+        _ = try await b.join(code: XCTUnwrap(URL(string: url)).lastPathComponent, memberName: Data("b".utf8))
+        try await admin.decide(team: team, user: user, approve: true)
+        return (b, user)
+    }
+
+    /// Another phone's feed, with its own store.
+    func phone(_ client: ServiceClient, _ name: String) throws -> (OutingStore, OutingsFeed) {
+        let store = try OutingStore(directory: dir.appendingPathComponent(name))
+        return (store, OutingsFeed(client: client, store: store, team: team, keys: testKeys))
+    }
+
+    func crew(_ store: OutingStore, _ outing: String) -> [String]? { store.listed.first { $0.outing == outing }?.crew }
 
     func feed() throws -> (OutingStore, OutingsFeed) {
         let store = try OutingStore(directory: dir)
@@ -179,5 +198,80 @@ final class OutingsFeedTests: XCTestCase {
         try again.remove("01")
         XCTAssertNil(again.state("01"))
         XCTAssertNil(again.blocks("01"))
+    }
+
+    func testTickShowsOnAnotherPhone() async throws {
+        let (outing, _) = try await upload(0xC1)
+        let b = try await member()
+        let (_, feedA) = try feed()
+        try await feedA.refresh()
+        try await feedA.setAboard(outing, user: b.user, true)
+        let (storeB, feedB) = try phone(b.client, "b")
+        try await feedB.refresh()
+        XCTAssertEqual(crew(storeB, outing), [b.user])
+    }
+
+    func testUntickRemoves() async throws {
+        let (outing, _) = try await upload(0xC2)
+        let (store, feed) = try feed()
+        try await feed.refresh()
+        try await feed.setAboard(outing, user: "u2", true)
+        try await feed.setAboard(outing, user: "u1", true)
+        try await feed.setAboard(outing, user: "u1", true)
+        XCTAssertEqual(crew(store, outing), ["u1", "u2"])
+        try await feed.setAboard(outing, user: "u1", false)
+        XCTAssertEqual(crew(store, outing), ["u2"])
+        let (fresh, freshFeed) = try phone(admin, "fresh")
+        try await freshFeed.refresh()
+        XCTAssertEqual(crew(fresh, outing), ["u2"])
+    }
+
+    func testConcurrentCrewEditsBothLand() async throws {
+        let (outing, _) = try await upload(0xC3)
+        let b = try await member()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Interleave.self]
+        let a = ServiceClient(baseURL: svc.baseURL, session: URLSession(configuration: config))
+        let aUser = try await a.signIn(identityToken: svc.appleToken("a"))
+        let (_, feedA) = try phone(a, "a")
+        let (storeB, feedB) = try phone(b.client, "b")
+        try await feedA.refresh()
+        try await feedB.refresh()
+        Interleave.beforeCrewPut = { try await feedB.setAboard(outing, user: b.user, true) }
+        try await feedA.setAboard(outing, user: aUser, true)
+        try await feedB.refresh()
+        XCTAssertEqual(crew(storeB, outing), [aUser, b.user].sorted())
+    }
+
+    func testUntickAnIdNotInTheTeam() async throws {
+        let (outing, _) = try await upload(0xC4)
+        let (store, feed) = try feed()
+        try await feed.refresh()
+        try await feed.setAboard(outing, user: "left-the-team", true)
+        XCTAssertEqual(crew(store, outing), ["left-the-team"])
+        try await feed.setAboard(outing, user: "left-the-team", false)
+        XCTAssertEqual(crew(store, outing), [])
+    }
+
+    func testUnreadableCrewIsReplaced() async throws {
+        let (outing, _) = try await upload(0xC5)
+        let wrong = try sealBlob(Data(#"{"members":["x"]}"#.utf8), keys: testKeys, purpose: .crew(outing: "ffffffffffffffff"))
+        _ = try await admin.putCrew(team: team, outing: outing, version: 0, crew: wrong)
+        let (store, feed) = try feed()
+        try await feed.refresh()
+        XCTAssertEqual(crew(store, outing), [])
+        XCTAssertEqual(store.listed.first { $0.outing == outing }?.crewVersion, 1)
+        try await feed.setAboard(outing, user: "u1", true)
+        XCTAssertEqual(crew(store, outing), ["u1"])
+    }
+
+    func testOldIndexDecodes() throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let old = #"{"seq":3,"listed":[{"outing":"0000000000000001","tag":"665544332211","blocks":2}],"local":{}}"#
+        try Data(old.utf8).write(to: dir.appendingPathComponent("index.json"))
+        let store = try OutingStore(directory: dir)
+        XCTAssertEqual(store.listed.map(\.outing), ["0000000000000001"])
+        XCTAssertEqual(store.listed.first?.crew, [])
+        XCTAssertEqual(store.listed.first?.crewVersion, 0)
     }
 }

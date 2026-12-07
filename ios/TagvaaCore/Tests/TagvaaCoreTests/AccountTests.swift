@@ -5,6 +5,7 @@ import XCTest
 /// Forwards requests to the real service; runs `beforeBoatsPut` once before the next boats-record write.
 final class Interleave: URLProtocol {
     nonisolated(unsafe) static var beforeBoatsPut: (() async throws -> Void)?
+    nonisolated(unsafe) static var beforeCrewPut: (() async throws -> Void)?
     /// When set, every request gets this status and an HTML page instead of reaching the service (a captive portal).
     nonisolated(unsafe) static var portal: Int?
 
@@ -38,6 +39,10 @@ final class Interleave: URLProtocol {
         if r.httpMethod == "PUT", r.url?.path.hasSuffix("/records/boats") == true {
             hook = Self.beforeBoatsPut
             Self.beforeBoatsPut = nil
+        }
+        if r.httpMethod == "PUT", r.url?.path.hasSuffix("/crew") == true {
+            hook = Self.beforeCrewPut
+            Self.beforeCrewPut = nil
         }
         Task {
             do {

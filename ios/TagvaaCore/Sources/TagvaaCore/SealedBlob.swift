@@ -5,7 +5,7 @@ public enum FormatError: Error, Equatable { case malformed, noKey, refused }
 
 /// What a sealed blob is for; part of its AAD, so a blob cannot be moved to another field or outing.
 public enum Purpose: Equatable {
-    case teamName, memberName, boats, summary(outing: String)
+    case teamName, memberName, boats, summary(outing: String), crew(outing: String)
 
     public var label: String {
         switch self {
@@ -13,6 +13,7 @@ public enum Purpose: Equatable {
         case .memberName: "member name"
         case .boats: "boats"
         case .summary(let outing): "summary \(outing)"
+        case .crew(let outing): "crew \(outing)"
         }
     }
 }

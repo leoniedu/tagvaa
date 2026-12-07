@@ -60,8 +60,11 @@ public struct OutingEntry: Decodable, Equatable, Sendable {
     public var uploadedAt: Int
     public var uploadedBy: String
     public var summary: Data?
+    public var crew: Data?
+    public var crewVersion: Int
 
-    public init(outing: String, tag: String, blocks: Int, bytes: Int, uploadedAt: Int, uploadedBy: String, summary: Data?) {
+    public init(outing: String, tag: String, blocks: Int, bytes: Int, uploadedAt: Int, uploadedBy: String, summary: Data?,
+                crew: Data? = nil, crewVersion: Int = 0) {
         self.outing = outing
         self.tag = tag
         self.blocks = blocks
@@ -69,6 +72,23 @@ public struct OutingEntry: Decodable, Equatable, Sendable {
         self.uploadedAt = uploadedAt
         self.uploadedBy = uploadedBy
         self.summary = summary
+        self.crew = crew
+        self.crewVersion = crewVersion
+    }
+
+    enum CodingKeys: String, CodingKey { case outing, tag, blocks, bytes, uploadedAt, uploadedBy, summary, crew, crewVersion }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        outing = try c.decode(String.self, forKey: .outing)
+        tag = try c.decode(String.self, forKey: .tag)
+        blocks = try c.decode(Int.self, forKey: .blocks)
+        bytes = try c.decode(Int.self, forKey: .bytes)
+        uploadedAt = try c.decode(Int.self, forKey: .uploadedAt)
+        uploadedBy = try c.decode(String.self, forKey: .uploadedBy)
+        summary = try c.decodeIfPresent(Data.self, forKey: .summary)
+        crew = try c.decodeIfPresent(Data.self, forKey: .crew)
+        crewVersion = try c.decodeIfPresent(Int.self, forKey: .crewVersion) ?? 0
     }
 }
 
@@ -221,6 +241,13 @@ public final class ServiceClient {
 
     public func putSummary(team: String, outing: String, summary: Data) async throws {
         _ = try await send("PUT", "v1/teams/\(team)/outings/\(outing)/summary", json: ["summary": summary.base64EncodedString()])
+    }
+
+    /// Writes the outing's crew over `version`; its new version. A stale version throws 409 conflict.
+    public func putCrew(team: String, outing: String, version: Int, crew: Data) async throws -> Int {
+        struct R: Decodable { var version: Int }
+        return try await call(R.self, "PUT", "v1/teams/\(team)/outings/\(outing)/crew",
+                              json: ["version": version, "crew": crew.base64EncodedString()]).version
     }
 
     public func outings(team: String, since: Int) async throws -> OutingPage {

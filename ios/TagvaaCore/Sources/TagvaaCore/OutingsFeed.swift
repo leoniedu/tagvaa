@@ -1,5 +1,8 @@
 import Foundation
 
+/// Who was aboard an outing, sealed with purpose `crew <outing>`.
+struct CrewRecord: Codable { var members: [String] }
+
 /// The team's outings: follows the service's change list into the store, and opens outings for viewing.
 public final class OutingsFeed {
     private let client: ServiceClient
@@ -19,13 +22,19 @@ public final class OutingsFeed {
         return try? JSONDecoder().decode(OutingSummary.self, from: json)
     }
 
+    func openCrew(_ blob: Data?, _ outing: String) -> [String] {
+        guard let blob, let json = try? openBlob(blob, dataKeys: keys.dataKeys, purpose: .crew(outing: outing)) else { return [] }
+        return (try? JSONDecoder().decode(CrewRecord.self, from: json).members) ?? []
+    }
+
     public func refresh() async throws {
         var page: OutingPage
         repeat {
             page = try await client.outings(team: team, since: store.seq)
             var listed = store.listed
             for e in page.outings {
-                let item = ListedOuting(outing: e.outing, tag: e.tag, blocks: e.blocks, summary: openSummary(e.summary, e.outing))
+                let item = ListedOuting(outing: e.outing, tag: e.tag, blocks: e.blocks, summary: openSummary(e.summary, e.outing),
+                                        crew: openCrew(e.crew, e.outing), crewVersion: e.crewVersion)
                 if let i = listed.firstIndex(where: { $0.outing == e.outing }) { listed[i] = item } else { listed.append(item) }
             }
             let deleted = Set(page.deleted)
@@ -35,6 +44,32 @@ public final class OutingsFeed {
             store.seq = page.seq
             try store.save()
         } while page.more
+    }
+
+    /// Marks `user` as aboard the outing or not. Writes over the crew version listed here; when another phone
+    /// wrote first, refreshes and tries again, three tries. An unreadable crew is replaced.
+    public func setAboard(_ outing: String, user: String, _ aboard: Bool) async throws {
+        for attempt in 1...3 {
+            let item = store.listed.first { $0.outing == outing }
+            var members = Set(item?.crew ?? [])
+            if aboard { members.insert(user) } else { members.remove(user) }
+            let crew = members.sorted()
+            if let item, crew == item.crew { return }
+            let sealed = try sealBlob(JSONEncoder().encode(CrewRecord(members: crew)), keys: keys, purpose: .crew(outing: outing))
+            do {
+                let version = try await client.putCrew(team: team, outing: outing, version: item?.crewVersion ?? 0, crew: sealed)
+                var listed = store.listed
+                if let i = listed.firstIndex(where: { $0.outing == outing }) {
+                    listed[i].crew = crew
+                    listed[i].crewVersion = version
+                    store.listed = listed
+                    try store.save()
+                }
+                return
+            } catch let err as ServiceError where err == ServiceError(status: 409, code: "conflict") && attempt < 3 {
+                try await refresh()
+            }
+        }
     }
 
     /// Outings with paddling, newest first.

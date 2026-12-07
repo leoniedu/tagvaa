@@ -23,6 +23,15 @@ final class FormatsTests: XCTestCase {
         XCTAssertThrowsError(try openBlob(b.prefix(20), dataKeys: testKeys.dataKeys, purpose: one))
     }
 
+    func testCrewBlobRefusesAnotherOuting() throws {
+        let b = try sealBlob(Data("[]".utf8), keys: testKeys, purpose: .crew(outing: "000000000000000a"))
+        XCTAssertEqual(try openBlob(b, dataKeys: testKeys.dataKeys, purpose: .crew(outing: "000000000000000a")), Data("[]".utf8))
+        XCTAssertThrowsError(try openBlob(b, dataKeys: testKeys.dataKeys, purpose: .crew(outing: "000000000000000b"))) {
+            XCTAssertEqual($0 as? FormatError, .refused)
+        }
+        XCTAssertThrowsError(try openBlob(b, dataKeys: testKeys.dataKeys, purpose: .summary(outing: "000000000000000a")))
+    }
+
     func testRandomKeys() {
         let k = TeamKeys.random()
         XCTAssertEqual(k.keyGen, 1)

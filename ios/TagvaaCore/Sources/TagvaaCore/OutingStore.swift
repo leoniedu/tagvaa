@@ -8,12 +8,30 @@ public struct ListedOuting: Codable, Equatable, Sendable {
     public var tag: String
     public var blocks: Int
     public var summary: OutingSummary?
+    /// User ids of who was aboard, sorted; and the version of the team's crew record for the outing (0 for none).
+    public var crew: [String]
+    public var crewVersion: Int
 
-    public init(outing: String, tag: String, blocks: Int, summary: OutingSummary?) {
+    public init(outing: String, tag: String, blocks: Int, summary: OutingSummary?, crew: [String] = [], crewVersion: Int = 0) {
         self.outing = outing
         self.tag = tag
         self.blocks = blocks
         self.summary = summary
+        self.crew = crew
+        self.crewVersion = crewVersion
+    }
+
+    enum CodingKeys: String, CodingKey { case outing, tag, blocks, summary, crew, crewVersion }
+
+    /// An index.json written before crews had none.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        outing = try c.decode(String.self, forKey: .outing)
+        tag = try c.decode(String.self, forKey: .tag)
+        blocks = try c.decode(Int.self, forKey: .blocks)
+        summary = try c.decodeIfPresent(OutingSummary.self, forKey: .summary)
+        crew = try c.decodeIfPresent([String].self, forKey: .crew) ?? []
+        crewVersion = try c.decodeIfPresent(Int.self, forKey: .crewVersion) ?? 0
     }
 }
 
