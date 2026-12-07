@@ -30,7 +30,7 @@ author's own crew, through TestFlight.
 
 - Background sync. The app syncs only while it is open (author, 2026-12-07).
 - Admin links, re-keys, removing members, releasing Tags, leaving a team,
-  renaming the team, people or boats.
+  renaming the team or people.
 - More than one team per person in the app.
 - The dated boat history (one boat per Tag), boat whereabouts and transport
   trips.
@@ -102,11 +102,15 @@ When the phone syncs:
 - `ios/project.yml` gets the target `Tagvaa`: sources `ios/Tagvaa/`, bundle id
   `com.eleon.tagvaa`, display name "tagvaa", iOS 17, Mac Catalyst with the
   same bundle id (not the derived `maccatalyst.` one, so Apple's tokens carry
-  the audience the service checks), the same `DEVELOPMENT_TEAM`. TagRecorder's
-  product name becomes `TagRecorder`, so the two icons differ by name.
+  the audience the service checks), the same `DEVELOPMENT_TEAM`.
+  TagRecorder's `CFBundleDisplayName` (in its Info.plist) becomes
+  `TagRecorder`, so the two icons differ by name.
 - Two tabs: Saídas (outings) and Equipe (team, boats, settings).
 - Entitlements: Sign in with Apple; Associated Domains `applinks:<service
-  host>`. Info.plist: Bluetooth usage text; no background modes, no location.
+  host>`. Info.plist: Bluetooth usage text; no background modes, no location;
+  no `ITSAppUsesNonExemptEncryption` key until the author has answered export
+  compliance for this app (TagRecorder's `false` is not copied: this app
+  encrypts user data itself).
 - The service host is a build setting, `TAGVAA_SERVICE_HOST`, read through
   Info.plist; Debug allows `http://localhost:8787` (`bunx wrangler dev`).
 - New package `ios/TagvaaCore` (iOS 17, macOS 14), tested with `swift test`:
@@ -151,28 +155,44 @@ All integers little-endian, as in the protocol.
 - First screen: what the app does, a link to the privacy policy, Sign in with
   Apple. Signing in sends `{identityToken, policyVersion: "1"}`.
 - Settings: sign out; delete account (`DELETE /v1/account`, then the team keys
-  and local outings go too). The service's 409 (last admin with other members)
-  is shown as such.
+  and local outings go too); for admins, delete team (`DELETE
+  /v1/teams/:team`, confirmed by typing the team's name). The service's 409 on
+  account deletion (last admin with other members) offers deleting the team
+  first. Apple token revocation on account deletion is not in this version;
+  it is needed before any App Store release.
 - Signed in on a device whose Keychain lacks the team's keys (iCloud Keychain
-  off or not synced yet): the app says so and asks for the invite link again.
+  off or not synced yet): the app says so and asks to open a team link again,
+  current or old (see Team).
+- An admin whose Keychain has the data key but not the admin key works as a
+  member (sync, view, invite, approve) and is told to turn on iCloud Keychain;
+  claiming is hidden.
 
 ### Team
 
 - No team yet: "Criar equipe" (team name, your name) or "use the invite link
   you received". Creating generates dataKey and adminKey (32 random bytes
   each), keyGen 1, stores them, then `POST /v1/teams`.
-- With several teams on the account (made elsewhere), the app uses the newest
-  one whose keys it has.
-- Opening a member link (universal link, or pasted): sign in if needed, ask
-  "your name", store the keys from the fragment, `POST /v1/join`. Pending shows
-  "waiting for an admin"; the app checks `GET /v1/teams` each time it opens.
+- The app's team is the one the person creates or joins on this device. On
+  another device it is the approved team whose keys are in the Keychain; with
+  several, the person picks once.
+- Opening a member link (universal link, or pasted): sign in if needed. If the
+  account is already an approved member of a team whose name opens with the
+  link's keys, the app stores the keys and does not call the service (so an
+  old, cancelled link still restores keys). If the account is an approved
+  member of another team, the link is refused: this version handles one team.
+  Otherwise: ask "your name", store the keys from the fragment, `POST
+  /v1/join`. Pending shows "waiting for an admin".
+- "When the app opens" below means each time it comes to the foreground: the
+  team list, the team's Tags and the outing list are refreshed then.
 - Team screen: members; for admins, pending requests with approve/reject, and
   "Convidar" sharing the member link. The app makes the link once and keeps
   it; "new link" (which cancels the old one on the service) is a separate,
-  confirmed action.
+  confirmed action. With no stored link (lost with the Keychain), Convidar
+  makes a new one.
 - Boats: each claimed Tag with boat name, class, and as seen by this phone the
   last sync, store use (`blocksUsed/blocksTotal`), outings lost
   (`lostOutings`), and "keys do not match" if its keyGen is not one the app has.
+  Admins can change a boat's name and class (a boats-record write).
 
 ### Claim (admins)
 
@@ -182,31 +202,42 @@ All integers little-endian, as in the protocol.
    paddles the boat will be told it records; the app shows the sticker text,
    which can be copied or shared.
 3. The app registers the Tag (`PUT /v1/teams/:team/tags/:tag {keyGen}`) and
-   writes the boats record (version-checked; on 409 it re-reads and retries),
-   then CLAIM_BEGIN and CLAIM_KEYS (waiting up to 40 s), then HELLO and AUTH
-   (data) to prove the keys took. A failed AUTH says: reset the Tag by cable
-   and claim again.
+   writes the boats record (version-checked; on 409 it re-reads and retries;
+   an entry for the same Tag id is replaced, never duplicated), then
+   CLAIM_BEGIN and CLAIM_KEYS (waiting up to 40 s), then HELLO and AUTH (data)
+   to prove the keys took. A failed AUTH says: reset the Tag by cable and claim
+   again; claiming again repeats every step (registering is idempotent).
+4. The claimed Tag joins the app's list of team Tags at once, so it syncs
+   without reopening the app.
 
 ### Sync, while the app is open
 
 - While the app is active, signed in, approved, with keys: scan for the sync
   service. Stop when the app goes to the background.
 - Each Tag found: connect, subscribe, HELLO. If its id is not among the team's
-  Tags (`GET /v1/teams/:team/tags`, refreshed when the app opens), remember it
-  as foreign (or unclaimed) for this app session and disconnect. BUSY:
-  disconnect, try again in 20 s.
+  Tags (`GET /v1/teams/:team/tags`, refreshed when the app opens): an
+  unclaimed Tag is listed for admins while it is in range; a Tag claimed by
+  someone else is remembered as foreign until the app leaves the foreground.
+  Either way, disconnect. BUSY: disconnect, try again in 20 s.
 - One visit to a team Tag: AUTH (data); LIST all pages; CONFIRM every closed,
   unconfirmed outing already uploaded by this phone, or already in the
   service's list with at least as many blocks as the Tag lists; READ the others
   from chunk 0, oldest first, into the local store; disconnect.
 - READ: reassemble each block from its frames, open it with `K_out` of its
-  keyGen; on a gap or a bad tag READ again from that chunk; a chunk still bad
-  after three READs is left out (the outing shows a gap).
+  keyGen. Holes in the chunk numbers are normal: the Tag skips chunks it can no
+  longer read and counts only what it sends. A READ is short when fewer whole,
+  valid blocks arrived than its `chunksSent`, or a block arrived incomplete or
+  with a bad tag; then READ again from the first such chunk (or the first
+  hole), keeping the good blocks. After three short READs the rest is left
+  out (the outing shows a gap).
 - Upload each pulled outing (`PUT .../outings/:outing?tag=`). Stored blocks at
   least as many as pulled, or `deleted` (an admin deleted it on the service):
-  mark it uploaded. If the stored blocks are exactly this phone's (its upload
-  is the one kept), it then writes the outing's summary. Offline: it stays
-  pending and is retried whenever the app is open and online.
+  mark it uploaded. If the stored count equals this phone's, it then writes
+  the outing's summary. Two phones with the same count may both write; their
+  summaries are almost always the same, and any phone that analyses the
+  outing and gets a different summary at the same analysis version writes
+  its own. Offline: it stays pending and is retried whenever the app is open
+  and online.
 - After uploads, the next visit (the scan finds the Tag again) confirms them.
   A Tag left before that keeps them unconfirmed: harmless, the next sync by
   any phone uploads again (the service ignores what it has) and confirms.
@@ -313,26 +344,32 @@ All integers little-endian, as in the protocol.
 
 - The plan ends with the author's steps: deploy the service, App Store Connect
   record and TestFlight, publish the privacy policy and put its URL in the
-  app, a TestFlight link on the invite page.
+  app. The invite page stays as it is (its test forbids outside links); the
+  TestFlight link goes to the crew with the invite.
 
 ## Claude's calls (for the author to check)
 
 - The invite fragment, sealed-blob and boats-record formats above.
 - 15 s bins (the parent spec allows 15–30 s).
 - km/h and km; speed colours relative to each outing, not fixed bands.
-- The uploading phone writes the summary only when its upload is the one
-  the service kept; missing or older summaries are filled in by whichever
+- The uploading phone writes the summary when the service stored its block
+  count; missing, older or differing summaries are rewritten by whichever
   phone analyses the outing next. Outings download when opened.
 - Outings with no paddling second are hidden; transport seconds drawn grey.
 - Distance bridges gaps of up to 10 s.
-- READ always from chunk 0; three tries per bad chunk.
-- A Tag found foreign is ignored until the app is reopened.
+- READ always from chunk 0; three short READs at most.
+- A Tag claimed by someone else is ignored until the app leaves the
+  foreground; lists refresh each time the app comes to the foreground.
 - The Mac build shares the iPhone's bundle id.
 - Tag ids in hex, most significant byte first.
-- The newest team with keys is the app's team.
-- Delete account is in this version (Apple asks for it); leaving a team is
-  not.
-- TagRecorder's product name changes to `TagRecorder`.
+- One team: a link to another team is refused while the person is in one;
+  an old link restores keys without the service.
+- Delete account and, for admins, delete team are in this version; leaving a
+  team is not. No Apple token revocation yet.
+- An admin without the admin key on a device works as a member there.
+- Admins can rename a boat and change its class; a re-claim replaces the
+  Tag's entry.
+- TagRecorder's display name changes to `TagRecorder`.
 
 ## Left to the builder
 
@@ -347,5 +384,7 @@ All integers little-endian, as in the protocol.
 
 - Deploy the service; App Store Connect and TestFlight; host the privacy
   policy; fill `[contato]` in it.
+- Answer export compliance in App Store Connect for this app (it encrypts with
+  CryptoKit); the Info.plist key follows the answer.
 - A bench test of `m7_track` with `scripts/tag_sync.py` before the app's
   on-device tests.
