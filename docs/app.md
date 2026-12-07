@@ -85,7 +85,7 @@ unsigned build gets as far as the sign-in screen.
 2. On the App ID `com.eleon.tagvaa`: enable Sign in with Apple and Associated
    Domains. The service serves `/.well-known/apple-app-site-association` for
    team `994QVUGPX7`.
-3. Publish `site/privacy.html`, fill in `[contato]`, and set
+3. Publish `site/privacy.html` (GitHub Pages, from `main`) and set
    `TAGVAA_PRIVACY_URL` to its address.
 4. App Store Connect: create the app record, answer the export-compliance
    question (the app uses encryption: ChaCha20-Poly1305 and X25519 for the
