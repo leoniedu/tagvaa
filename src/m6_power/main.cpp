@@ -528,6 +528,6 @@ void loop()
         digitalWrite(LED_GREEN, !LED_STATE_ON);
         ledOffAt = 0;
     }
-    bool active = ctrl.mode() == Mode::Paddling || gnssAwake();
+    bool active = ctrl.mode() == Mode::Paddling || gnssAwake() || rawListeners;
     delayPolling(active ? POLL_ACTIVE_MS : POLL_IDLE_MS);
 }
