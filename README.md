@@ -92,6 +92,7 @@ Details and edge cases: [docs/flashing.md](docs/flashing.md).
 - [docs/tag_protocol.md](docs/tag_protocol.md): team sessions: track format, keys, the Bluetooth sync protocol
 - [docs/devlog.md](docs/devlog.md): milestone notes, bug post-mortems, tuning and bench results
 - [service/](service/README.md): team sessions: the Cloudflare Worker for sign-in, teams, Tags and encrypted outings (not deployed yet)
+- [docs/app.md](docs/app.md): team sessions: the tagvaa app (`ios/Tagvaa`, core in `ios/TagvaaCore`): claim Tags, sync outings while open, map, charts, FIT export (not on TestFlight yet)
 - [docs/junction_box.md](docs/junction_box.md): sidequest, solar + battery box (paper design)
 
 ## License
