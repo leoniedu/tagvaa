@@ -31,6 +31,7 @@ public final class Account {
     static let currentKey = "currentTeam"
     /// The current team's last service entry (its name is sealed), for opening offline.
     static let entryKey = "currentTeamEntry"
+    static let userKey = "userId"
 
     public let client: ServiceClient
     private let keys: KeyStore
@@ -79,9 +80,13 @@ public final class Account {
                     canClaim: t.role == "admin" && k.adminKey != nil)
     }
 
+    /// The signed-in user's id on the service, kept from sign-in until sign-out or account deletion.
+    public var userId: String? { defaults.string(forKey: Self.userKey) }
+
     public func signIn(identityToken: String) async throws {
-        _ = try await client.signIn(identityToken: identityToken)
+        let user = try await client.signIn(identityToken: identityToken)
         try keys.setToken(client.token)
+        defaults.set(user, forKey: Self.userKey)
     }
 
     /// The service's teams, or signed out when the service refuses the token.
@@ -233,6 +238,7 @@ public final class Account {
         for t in try keys.teams() { try keys.remove(team: t.keys.team) }
         try keys.setToken(nil)
         current = nil
+        defaults.removeObject(forKey: Self.userKey)
     }
 
     /// Signs out on the service when it can; the keys stay.
@@ -240,5 +246,6 @@ public final class Account {
         try? await client.signOut()
         client.token = nil
         try? keys.setToken(nil)
+        defaults.removeObject(forKey: Self.userKey)
     }
 }

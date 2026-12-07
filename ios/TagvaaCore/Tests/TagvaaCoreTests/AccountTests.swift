@@ -282,6 +282,31 @@ final class AccountTests: XCTestCase {
         XCTAssertNil(keys.token())
     }
 
+    func testUserIdFollowsSignIn() async throws {
+        let defaults = freshDefaults()
+        let account = Account(client: ServiceClient(baseURL: svc.baseURL), keys: MemoryKeyStore(), defaults: defaults)
+        XCTAssertNil(account.userId)
+        try await account.signIn(identityToken: svc.appleToken("a"))
+        let a = try XCTUnwrap(account.userId)
+        let c = try ready(try await account.createTeam(name: "Crew", memberName: "Ana"))
+        let members = try await account.members(c).members
+        XCTAssertEqual(members.map(\.user), [a])
+        let relaunched = Account(client: ServiceClient(baseURL: svc.baseURL), keys: MemoryKeyStore(), defaults: defaults)
+        XCTAssertEqual(relaunched.userId, a)
+        await account.signOut()
+        XCTAssertNil(account.userId)
+        try await account.signIn(identityToken: svc.appleToken("b"))
+        let b = try XCTUnwrap(account.userId)
+        XCTAssertNotEqual(a, b)
+    }
+
+    func testDeleteAccountClearsUserId() async throws {
+        let a = try await device("a")
+        XCTAssertNotNil(a.userId)
+        try await a.deleteAccount()
+        XCTAssertNil(a.userId)
+    }
+
     func testSignOutKeepsTheKeys() async throws {
         let keys = MemoryKeyStore()
         let a = try await device("a", keys: keys)
