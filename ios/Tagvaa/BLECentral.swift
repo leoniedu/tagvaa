@@ -53,35 +53,38 @@ final class BLECentral: NSObject {
     nonisolated static let data = CBUUID(string: "5a1d0003-7c4e-4f0b-9b8e-74616776610a")
     static let connectTimeout: TimeInterval = 15
 
-    private var central: CBCentralManager!
+    private var central: CBCentralManager?
     private var onSeen: (@MainActor (UUID) -> Void)?
+    private var onState: (@MainActor (CBManagerState) -> Void)?
     private var opening: [UUID: CheckedContinuation<TagTransport, Error>] = [:]
     private var found: [UUID: (control: CBCharacteristic, data: CBCharacteristic)] = [:]
     private var links: [UUID: BLETransport] = [:]
 
-    override init() {
-        super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
-    }
-
-    /// Scans for the sync service; `seen` gets each advertisement's peripheral.
-    func start(_ seen: @escaping @MainActor (UUID) -> Void) {
+    /// Scans for the sync service; `seen` gets each advertisement's peripheral, `state` each change of Bluetooth's state.
+    /// The first start creates the manager, which is when iOS asks for Bluetooth permission.
+    func start(_ seen: @escaping @MainActor (UUID) -> Void, state: @escaping @MainActor (CBManagerState) -> Void) {
         onSeen = seen
+        onState = state
+        guard let central else {
+            central = CBCentralManager(delegate: self, queue: .main)
+            return
+        }
+        state(central.state)
         if central.state == .poweredOn { scan() }
     }
 
     func stop() {
         onSeen = nil
-        if central.state == .poweredOn { central.stopScan() }
+        if central?.state == .poweredOn { central?.stopScan() }
     }
 
     private func scan() {
-        central.scanForPeripherals(withServices: [Self.service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+        central?.scanForPeripherals(withServices: [Self.service], options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
     }
 
     /// Connects, finds both characteristics and subscribes to them.
     func connect(_ id: UUID) async throws -> TagTransport {
-        guard central.state == .poweredOn else { throw BLEError.off }
+        guard let central, central.state == .poweredOn else { throw BLEError.off }
         guard let p = central.retrievePeripherals(withIdentifiers: [id]).first else { throw BLEError.notFound }
         return try await withCheckedThrowingContinuation { c in
             opening[id] = c
@@ -94,7 +97,7 @@ final class BLECentral: NSObject {
     }
 
     func disconnect(_ id: UUID) {
-        if let p = central.retrievePeripherals(withIdentifiers: [id]).first { central.cancelPeripheralConnection(p) }
+        if let central, let p = central.retrievePeripherals(withIdentifiers: [id]).first { central.cancelPeripheralConnection(p) }
         ended(id)
     }
 
@@ -105,7 +108,7 @@ final class BLECentral: NSObject {
     private func fail(_ p: CBPeripheral, _ error: Error) {
         guard let c = opening.removeValue(forKey: p.identifier) else { return }
         found[p.identifier] = nil
-        central.cancelPeripheralConnection(p)
+        central?.cancelPeripheralConnection(p)
         c.resume(throwing: error)
     }
 
@@ -119,6 +122,7 @@ final class BLECentral: NSObject {
 extension BLECentral: CBCentralManagerDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         MainActor.assumeIsolated {
+            onState?(central.state)
             if central.state == .poweredOn {
                 if onSeen != nil { scan() }
             } else {

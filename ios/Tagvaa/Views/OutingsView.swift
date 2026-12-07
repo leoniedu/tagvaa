@@ -32,6 +32,9 @@ struct OutingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let line = model.bluetoothLine {
+                    Section { Label(line, systemImage: "antenna.radiowaves.left.and.right.slash").foregroundStyle(.orange) }
+                }
                 if let line = model.syncLine {
                     Section { Label(line, systemImage: "arrow.triangle.2.circlepath") }
                 }

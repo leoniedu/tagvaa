@@ -77,7 +77,7 @@ public func decodeChunk(_ data: Data) throws -> (seconds: [TrackSecond], end: Tr
             guard n - i >= length else { throw FormatError.malformed }
             var d = i + 1
             s.fix = fix
-            s.utc = prevUTC + 1
+            s.utc = prevUTC &+ 1
             if fix {
                 refLat += 10 * Int32(Int8(bitPattern: pt[d]))
                 refLon += 10 * Int32(Int8(bitPattern: pt[d + 1]))

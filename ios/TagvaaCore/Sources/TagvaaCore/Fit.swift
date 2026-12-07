@@ -51,24 +51,27 @@ public enum FitWriter {
         }
     }
 
+    /// Seconds since the FIT epoch; 0 for a time before it.
+    static func fitTime(_ utc: UInt32) -> Int64 { max(0, Int64(utc) - Int64(epoch)) }
+
     static func semicircles(_ degrees: Double) -> Int64 { Int64((degrees * 2_147_483_648 / 180).rounded()) }
 
     public static func activity(_ o: DecodedOuting, _ a: OutingAnalysis) -> Data {
         let paddling = o.seconds.filter { $0.fix && !$0.transport }
-        let first = Int64((paddling.first?.utc ?? a.start) - epoch)
-        let last = Int64((paddling.last?.utc ?? a.start) - epoch)
-        let elapsed = (last - first) * 1000
+        let first = fitTime(paddling.map(\.utc).min() ?? a.start)
+        let last = fitTime(paddling.map(\.utc).max() ?? a.start)
+        let elapsed = min((last - first) * 1000, 0xFFFF_FFFE)
         var w = Writer()
         w.message(local: 0, global: 0, [(0, .enumeration, 4), (1, .uint16, 255), (2, .uint16, 1), (4, .uint32, first)])
         w.message(local: 1, global: 21, [(253, .uint32, first), (0, .enumeration, 0), (1, .enumeration, 0)])
         var distance = 0.0
         var prev: TrackSecond?
         for s in paddling {
-            if let p = prev, s.utc - p.utc <= bridgeSeconds { distance += greatCircle(p, s) }
+            if let p = prev, bridges(p.utc, s.utc) { distance += greatCircle(p, s) }
             prev = s
             let cadence = s.rate.map { Int64(min(254, max(0, $0.rounded()))) } ?? 0xFF
             w.message(local: 2, global: 20, [
-                (253, .uint32, Int64(s.utc - epoch)), (0, .sint32, semicircles(s.lat)), (1, .sint32, semicircles(s.lon)),
+                (253, .uint32, fitTime(s.utc)), (0, .sint32, semicircles(s.lat)), (1, .sint32, semicircles(s.lon)),
                 (5, .uint32, Int64((distance * 100).rounded())), (6, .uint16, Int64(min(65534, (s.speed * 1000).rounded()))),
                 (4, .uint8, cadence),
             ])

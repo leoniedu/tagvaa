@@ -118,6 +118,15 @@ final class TrackTests: XCTestCase {
         XCTAssertThrowsError(try decodeChunk(Data([0x03])))
     }
 
+    func testDeltaAfterTheLastSecondDoesNotTrap() throws {
+        var key = Data([1, 0])
+        key.append(u32: UInt32.max)
+        key.append(Data(count: 13))
+        key.append(0)
+        let (s, _) = try decodeChunk(key + Data([0x80]))
+        XCTAssertEqual(s.map(\.utc), [UInt32.max, 0])
+    }
+
     func testDecodeOuting() throws {
         let body = testOutingBody(outingId: 0xA1, start: 1765000000, seconds: 100, missingChunks: [2], leadingUnknown: 2)
         let o = try decodeOuting(body, dataKeys: [1: dataKey00])

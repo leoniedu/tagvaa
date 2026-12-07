@@ -14,7 +14,7 @@ struct TagvaaApp: App {
                     if let url = activity.webpageURL { Task { await model.open(url) } }
                 }
         }
-        .onChange(of: phase) { _, now in
+        .onChange(of: phase, initial: true) { _, now in
             switch now {
             case .active: Task { await model.becameActive() }
             case .background: model.resignedActive()

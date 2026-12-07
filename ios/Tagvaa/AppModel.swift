@@ -1,6 +1,8 @@
 import AuthenticationServices
+import CoreBluetooth
 import Foundation
 import TagvaaCore
+import UIKit
 
 /// What this phone saw of a team Tag on its last visit.
 struct TagSeen {
@@ -25,6 +27,8 @@ final class AppModel: ObservableObject {
     @Published var outings: [ListedOuting] = []
     @Published var tagSeen: [String: TagSeen] = [:]
     @Published var syncLine: String?
+    /// Why Tags cannot be reached: Bluetooth off or not allowed.
+    @Published var bluetoothLine: String?
     @Published var unclaimed: [(UUID, String)] = []
 
     let client: ServiceClient
@@ -174,7 +178,8 @@ final class AppModel: ObservableObject {
 
     private func startSync() {
         guard loop == nil, syncer != nil else { return }
-        ble.start { [weak self] id in self?.planner.seen(id, at: Date()) }
+        ble.start({ [weak self] id in self?.planner.seen(id, at: Date()) },
+                  state: { [weak self] s in self?.bluetoothLine = Self.bluetoothLine(s) })
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.tick()
@@ -188,6 +193,7 @@ final class AppModel: ObservableObject {
         loop = nil
         ble.stop()
         ble.disconnectAll()
+        keepAwake(false)
         syncLine = nil
         unclaimed = []
     }
@@ -197,11 +203,32 @@ final class AppModel: ObservableObject {
         unclaimed = planner.unclaimed(at: Date()).map { ($0.id, $0.tag) }
         let work = tagsWithWork
         if let id = planner.next(at: Date(), hasWork: { work.contains($0) }) {
+            keepAwake(true)
+            defer { keepAwake(false) }
             await visit(id, syncer)
             await upload(syncer)
         } else if pendingUploads > 0, Date().timeIntervalSince(lastUpload) >= Self.uploadRetry {
+            keepAwake(true)
+            defer { keepAwake(false) }
             await upload(syncer)
         }
+    }
+
+    /// The screen stays on while a Tag is read or outings upload: auto-lock would end the sync.
+    private func keepAwake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+
+    static func bluetoothLine(_ s: CBManagerState) -> String? {
+        switch s {
+        case .poweredOff: "Bluetooth desligado: ligue para copiar as saídas dos barcos."
+        case .unauthorized: "Sem permissão de Bluetooth: Ajustes > tagvaa > Bluetooth."
+        case .unsupported: "Este aparelho não tem Bluetooth LE."
+        default: nil
+        }
+    }
+
+    private func showPulling(_ tag: String, _ n: Int) {
+        guard n > 0 else { return }
+        syncLine = "Copiando \(n) \(n == 1 ? "saída" : "saídas") de \(boatName(tag))… deixe o app aberto"
     }
 
     /// Outings waiting for upload, and Tags with uploads to confirm, read in the lane.
@@ -221,12 +248,14 @@ final class AppModel: ObservableObject {
             let transport = try await ble.connect(id)
             defer { ble.disconnect(id) }
             let tags = teamTags
-            let outcome = try await inLane { try await syncer.visit(TagSession(transport), teamTags: tags) }
+            let progress: @Sendable (String, Int) -> Void = { [weak self] tag, n in
+                Task { @MainActor in self?.showPulling(tag, n) }
+            }
+            let outcome = try await inLane { try await syncer.visit(TagSession(transport), teamTags: tags, progress: progress) }
             planner.visited(id, outcome, at: Date())
             switch outcome {
-            case .synced(let h, let pulled, _):
+            case .synced(let h, _, _):
                 tagSeen[h.tagId] = TagSeen(hello: h, lastSync: Date(), keysMatch: true)
-                if pulled > 0 { syncLine = "Sincronizando \(boatName(h.tagId)): \(pulled) \(pulled == 1 ? "saída" : "saídas")" }
             case .keysDoNotMatch(let h):
                 tagSeen[h.tagId] = TagSeen(hello: h, lastSync: tagSeen[h.tagId]?.lastSync, keysMatch: false)
             case .unclaimed, .foreign:
@@ -240,7 +269,10 @@ final class AppModel: ObservableObject {
     private func upload(_ syncer: Syncer) async {
         lastUpload = Date()
         await countWork()
-        if pendingUploads > 0 { _ = try? await inLane { await syncer.uploadPending() } }
+        if pendingUploads > 0 {
+            syncLine = "Enviando \(pendingUploads) \(pendingUploads == 1 ? "saída" : "saídas")…"
+            _ = try? await inLane { await syncer.uploadPending() }
+        }
         await refreshOutings()
         await countWork()
         let pending = pendingUploads

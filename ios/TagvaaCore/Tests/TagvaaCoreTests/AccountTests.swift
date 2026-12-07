@@ -5,12 +5,21 @@ import XCTest
 /// Forwards requests to the real service; runs `beforeBoatsPut` once before the next boats-record write.
 final class Interleave: URLProtocol {
     nonisolated(unsafe) static var beforeBoatsPut: (() async throws -> Void)?
+    /// When set, every request gets this status and an HTML page instead of reaching the service (a captive portal).
+    nonisolated(unsafe) static var portal: Int?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
     override func startLoading() {
+        if let status = Self.portal, let url = request.url {
+            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "text/html"])!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data("<html>Wi-Fi do clube</html>".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         var r = request
         if r.httpBody == nil, let stream = r.httpBodyStream {
             var body = Data()
@@ -54,6 +63,7 @@ final class AccountTests: XCTestCase {
         svc?.stop()
         for s in suites { UserDefaults().removePersistentDomain(forName: s) }
         Interleave.beforeBoatsPut = nil
+        Interleave.portal = nil
     }
 
     func freshDefaults() -> UserDefaults {
@@ -277,6 +287,18 @@ final class AccountTests: XCTestCase {
         svc.stop()
         let offline = try await a.refresh()
         XCTAssertEqual(offline, .ready(c))
+    }
+
+    func testCaptivePortalOrServiceErrorKeepsTheLastReadyTeam() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Interleave.self]
+        let a = try await device("a", session: URLSession(configuration: config))
+        let c = try ready(try await a.createTeam(name: "Crew", memberName: "Ana"))
+        for status in [200, 302, 503] {
+            Interleave.portal = status
+            let state = try await a.refresh()
+            XCTAssertEqual(state, .ready(c), "status \(status)")
+        }
     }
 
     func testOfflineWithoutAReadyTeamThrows() async throws {

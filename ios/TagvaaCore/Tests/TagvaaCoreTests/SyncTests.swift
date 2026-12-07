@@ -148,6 +148,47 @@ final class SyncTests: XCTestCase {
         XCTAssertFalse(a.syncer.hasUnconfirmed(tag: tagId))
     }
 
+    func testUploadedButConfirmedElsewhereIsDone() async throws {
+        let a = try await admin()
+        try await claim(a)
+        sim.send("R 60")
+        _ = try await visit(a)
+        _ = await a.syncer.uploadPending()
+        XCTAssertTrue(a.syncer.hasUnconfirmed(tag: tagId))
+        let b = try await member(of: a)
+        try await b.feed.refresh()
+        let byB = try await b.syncer.visit(connect(), teamTags: [tagId])
+        XCTAssertEqual(counts(byB), [0, 1])
+        let again = try await visit(a)
+        XCTAssertEqual(counts(again), [0, 0])
+        XCTAssertFalse(a.syncer.hasUnconfirmed(tag: tagId))
+        XCTAssertEqual(a.store.outings(in: .confirmed).count, 1)
+    }
+
+    func testUploadedButOverwrittenIsDone() async throws {
+        let a = try await admin()
+        try await claim(a)
+        sim.send("R 60")
+        _ = try await visit(a)
+        _ = await a.syncer.uploadPending()
+        sim.send("R 20000")
+        let again = try await visit(a)
+        XCTAssertEqual(counts(again), [1, 0])
+        XCTAssertFalse(a.syncer.hasUnconfirmed(tag: tagId))
+    }
+
+    func testVisitReportsWhatItWillPull() async throws {
+        let a = try await admin()
+        try await claim(a)
+        sim.send("R 60")
+        sim.send("R 30")
+        var reported: [(String, Int)] = []
+        let outcome = try await a.syncer.visit(connect(), teamTags: [tagId]) { reported.append(($0, $1)) }
+        XCTAssertEqual(counts(outcome), [2, 0])
+        XCTAssertEqual(reported.map(\.0), [tagId])
+        XCTAssertEqual(reported.map(\.1), [2])
+    }
+
     func testOutingOnTheServiceIsConfirmedWithoutReading() async throws {
         let a = try await admin()
         try await claim(a)

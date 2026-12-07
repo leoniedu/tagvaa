@@ -96,14 +96,14 @@ public final class Account {
         }
     }
 
-    /// The account's team state; offline, the team this device was last ready in.
+    /// The account's team state; offline or when the service cannot be read (a captive portal, an outage), the team this device was last ready in.
     public func refresh() async throws -> TeamState {
         let teams: [TeamEntry]
         do {
             guard let t = try await serviceTeams() else { return .signedOut }
             teams = t
-        } catch let e as URLError {
-            guard let last = try lastReady() else { throw e }
+        } catch {
+            guard let last = try lastReady() else { throw error }
             return last
         }
         let stored = Dictionary(try keys.teams().map { ($0.keys.team, $0.keys) }, uniquingKeysWith: { a, _ in a })

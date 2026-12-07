@@ -70,6 +70,13 @@ unsigned build gets as far as the sign-in screen.
 3. A second phone: open the member link, ask to join, get approved; it lists
    the first phone's outings, opens one, and syncs the Tag too.
 4. Offline: copy outings with no internet; they upload when it returns.
+5. A cold launch of a signed-in phone opens on the outings, not the sign-in
+   screen; on a club Wi-Fi with a login page, it still syncs Tags.
+6. Set the phone down near a Tag with outings to copy: the screen stays on,
+   the line says what is being copied, and the sync finishes.
+7. Two phones near one Tag: after both have synced, neither keeps
+   reconnecting to it (the Tag's head unit keeps its link).
+8. Bluetooth off, then not allowed in Settings: the Saídas tab says so.
 
 ## Author's steps before the crew gets it
 

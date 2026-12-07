@@ -65,6 +65,11 @@ public struct OutingAnalysis: Equatable, Sendable {
 
 let binSeconds: UInt32 = 15
 let bridgeSeconds: UInt32 = 10
+/// Two days of bins at most, whatever a wrong clock says.
+let maxBins = 2 * 24 * 3600 / Int(binSeconds)
+
+/// Whether a track continues from one second to the next: forward and at most `bridgeSeconds` later.
+func bridges(_ a: UInt32, _ b: UInt32) -> Bool { b >= a && b - a <= bridgeSeconds }
 
 func greatCircle(_ a: TrackSecond, _ b: TrackSecond) -> Double {
     let r = 6_371_000.0, rad = Double.pi / 180
@@ -79,19 +84,21 @@ func nearestRank(_ sorted: [Double], _ p: Double) -> Double {
 
 public func analyse(_ o: DecodedOuting) -> OutingAnalysis {
     let seconds = o.seconds
-    let start = seconds.first?.utc ?? 0
-    let end = max(o.end?.utc ?? seconds.last?.utc ?? 0, seconds.last?.utc ?? 0)
+    let start = seconds.map(\.utc).min() ?? 0
+    let latest = seconds.map(\.utc).max() ?? 0
+    let end = max(o.end?.utc ?? latest, latest)
     let paddling = seconds.filter { $0.fix && !$0.transport }
 
     var distance = 0.0
-    for (a, b) in zip(paddling, paddling.dropFirst()) where b.utc - a.utc <= bridgeSeconds { distance += greatCircle(a, b) }
+    for (a, b) in zip(paddling, paddling.dropFirst()) where bridges(a.utc, b.utc) { distance += greatCircle(a, b) }
 
     var bins: [Bin] = []
-    if let last = seconds.last {
-        let count = Int((last.utc - start) / binSeconds) + 1
+    if !seconds.isEmpty {
+        let count = min(Int((latest - start) / binSeconds) + 1, maxBins)
         var speeds = [[Double]](repeating: [], count: count), rates = [[Double]](repeating: [], count: count)
         for s in seconds {
             let k = Int((s.utc - start) / binSeconds)
+            guard k < count else { continue }
             if s.fix && !s.transport { speeds[k].append(s.speed) }
             if !s.transport, let r = s.rate { rates[k].append(r) }
         }
@@ -107,13 +114,14 @@ public func analyse(_ o: DecodedOuting) -> OutingAnalysis {
     var current: Segment?
     var prev: UInt32 = 0
     for s in seconds where s.fix {
-        let speed = bins.isEmpty ? s.speed : bins[Int((s.utc - start) / binSeconds)].speed ?? s.speed
+        let k = Int((s.utc - start) / binSeconds)
+        let speed = k < bins.count ? bins[k].speed ?? s.speed : s.speed
         let kind: Segment.Kind = s.transport ? .transport : .paddling(band: scale.band(speed))
         let point = Coordinate(lat: s.lat, lon: s.lon)
-        if var c = current, s.utc - prev <= bridgeSeconds, c.kind == kind {
+        if var c = current, bridges(prev, s.utc), c.kind == kind {
             c.points.append(point)
             current = c
-        } else if var c = current, s.utc - prev <= bridgeSeconds, case .paddling = c.kind, case .paddling = kind {
+        } else if var c = current, bridges(prev, s.utc), case .paddling = c.kind, case .paddling = kind {
             c.points.append(point)
             segments.append(c)
             current = Segment(kind: kind, points: [point])
@@ -127,7 +135,7 @@ public func analyse(_ o: DecodedOuting) -> OutingAnalysis {
 
     let summary = OutingSummary(a: analysisVersion, start: start, end: end, paddling: paddling.count,
                                 distance: Int(distance.rounded()))
-    return OutingAnalysis(start: start, end: end, duration: Int(end - start), paddlingSeconds: paddling.count,
+    return OutingAnalysis(start: start, end: end, duration: Int(end) - Int(start), paddlingSeconds: paddling.count,
                           distance: distance, averageSpeed: paddling.isEmpty ? nil : distance / Double(paddling.count),
                           bins: bins, scale: scale, segments: segments, summary: summary)
 }

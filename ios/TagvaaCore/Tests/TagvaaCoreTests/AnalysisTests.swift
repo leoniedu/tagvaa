@@ -97,6 +97,25 @@ final class AnalysisTests: XCTestCase {
         XCTAssertEqual(keys, ["a", "distance", "end", "paddling", "start"])
     }
 
+    func testBackwardClockStepIsAGap() {
+        let seconds = (0..<20).map { second($0) } + (10..<30).map { second($0) }
+        let a = analyse(outing(seconds))
+        XCTAssertEqual(a.start, start)
+        XCTAssertEqual(a.end, start + 29)
+        XCTAssertEqual(a.duration, 29)
+        XCTAssertEqual(a.distance, 2 * 19 * 3, accuracy: 0.1)
+        XCTAssertEqual(a.segments.count, 2)
+        XCTAssertEqual(a.bins.count, 2)
+    }
+
+    func testFarFutureSecondDoesNotBlowUpTheBins() {
+        var far = second(0)
+        far.utc = UInt32.max
+        let a = analyse(outing((0..<20).map { second($0) } + [far]))
+        XCTAssertLessThanOrEqual(a.bins.count, 2 * 24 * 3600 / 15)
+        XCTAssertEqual(a.distance, 19 * 3, accuracy: 0.1)
+    }
+
     func testNoSeconds() {
         let a = analyse(outing([]))
         XCTAssertEqual(a.paddlingSeconds, 0)

@@ -40,9 +40,9 @@ final class VisitPlannerTests: XCTestCase {
         var p = VisitPlanner()
         p.seen(a, at: at(0))
         p.visited(a, .keysDoNotMatch(hello("aaaaaaaaaaaa")), at: at(0))
-        XCTAssertNil(p.next(at: at(10), hasWork: { _ in false }))
+        XCTAssertNil(p.next(at: at(10), hasWork: { _ in true }))
         p.seen(a, at: at(300))
-        XCTAssertEqual(p.next(at: at(300), hasWork: { _ in false }), a)
+        XCTAssertEqual(p.next(at: at(300), hasWork: { _ in true }), a)
     }
 
     func testForeignIsSkippedUntilReset() {

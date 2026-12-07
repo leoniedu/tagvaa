@@ -60,6 +60,22 @@ final class FitTests: XCTestCase {
         XCTAssertTrue(records.allSatisfy { $0["cadence"] is NSNull })
     }
 
+    func testEmptyOutingWritesAValidFile() throws {
+        let o = DecodedOuting(outingId: 3, seconds: [])
+        let r = try readBack(FitWriter.activity(o, analyse(o)))
+        XCTAssertEqual((r["records"] as! [[String: Any]]).count, 0)
+        XCTAssertEqual((r["activity"] as! [String: Any])["num_sessions"] as? Int, 1)
+    }
+
+    func testBackwardClockStepWritesAValidFile() throws {
+        let t = Array(0..<20) + Array(10..<30)
+        let seconds = t.map { TrackSecond(utc: start + UInt32($0), fix: true, lat: -12.97 + 0.00003 * Double($0), lon: -38.51, speed: 3) }
+        let o = DecodedOuting(outingId: 4, seconds: seconds)
+        let r = try readBack(FitWriter.activity(o, analyse(o)))
+        XCTAssertEqual((r["records"] as! [[String: Any]]).count, 40)
+        XCTAssertEqual((r["session"] as! [String: Any])["total_elapsed_time"] as? Double, 29)
+    }
+
     func testFileName() {
         XCTAssertEqual(fitFileName(boat: "Canoa Águia", start: 1765098300, timeZone: TimeZone(identifier: "America/Bahia")!),
                        "tagvaa-Canoa_Águia-2025-12-07-0605.fit")

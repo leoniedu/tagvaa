@@ -13,6 +13,7 @@ public struct VisitPlanner {
         var lastSeen: Date
         var lastVisit: Date?
         var busyAt: Date?
+        var keysDoNotMatch = false
     }
 
     private var tags: [UUID: Tag] = [:]
@@ -30,6 +31,7 @@ public struct VisitPlanner {
         case .foreign: t.kind = .foreign
         case .keysDoNotMatch(let h), .synced(let h, _, _): t.kind = .team(h.tagId)
         }
+        if case .keysDoNotMatch = outcome { t.keysDoNotMatch = true } else { t.keysDoNotMatch = false }
         t.lastVisit = at
         t.busyAt = nil
         tags[id] = t
@@ -59,7 +61,7 @@ public struct VisitPlanner {
             if case .team(let tag) = t.kind { return tag }
             return nil
         }
-        if let work = candidates.first(where: { team($0.value).map(hasWork) ?? false }) { return work.key }
+        if let work = candidates.first(where: { !$0.value.keysDoNotMatch && (team($0.value).map(hasWork) ?? false) }) { return work.key }
         return candidates.first { c in
             team(c.value) != nil && c.value.lastVisit.map { now.timeIntervalSince($0) >= Self.revisit } ?? true
         }?.key
